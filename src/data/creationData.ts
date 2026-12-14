@@ -53,43 +53,43 @@ export const LOCAL_WORLDS: Omit<World, 'source'>[] = [
 //                           本地天资数据
 // =======================================================================
 export const LOCAL_TALENT_TIERS: Omit<TalentTier, 'source'>[] = [
-  { id: 1, name: '废柴', description: '资质平平，毫无出奇之处，仙路渺茫。虽有向道之心，奈何天赋所限，每一步都需付出常人百倍的努力。', total_points: 10, rarity: 1, color: '#718096' },
-  { id: 2, name: '凡人', description: '芸芸众生中的一员，不好不坏，有缘可入仙途。若有大机缘，亦可成就一番事业。', total_points: 20, rarity: 2, color: '#E2E8F0' },
-  { id: 3, name: '俊杰', description: '百里挑一的人才，略有不凡，在宗门中可为内门弟子。悟性尚可，勤勉修行有望窥得大道门径。', total_points: 35, rarity: 3, color: '#63B3ED' },
-  { id: 4, name: '天骄', description: '千年难遇的奇才，注定耀眼，是宗门未来的希望。天资聪颖，修行速度远超常人，往往能越阶而战。', total_points: 50, rarity: 4, color: '#9F7AEA' },
-  { id: 5, name: '妖孽', description: '万古无一的怪物，逆天而行，可与上古神魔比肩。打破常理的存在，天道似乎都对其格外宽容或格外严苛。', total_points: 70, rarity: 5, color: '#F6E05E' },
-  { id: 6, name: '谪仙转世', description: '仙人转世，天生道胎，记忆蒙尘但灵性不昧，修行一日千里。自带仙气，凡尘俗世的法则难以束缚。', total_points: 85, rarity: 6, color: '#F56565' },
-  { id: 7, name: '大道之子', description: '大道化身，天生与道相合，万法皆通，是此纪元的应劫之人。言出法随，气运逆天，整个世界都在为其让路。', total_points: 100, rarity: 7, color: '#ED8936' },
+  { id: 1, name: '废柴', description: '资质平平，毫无出奇之处，仙路渺茫。虽有向道之心，奈何天赋所限，每一步都需付出常人百倍的努力。', rarity: 1, color: '#718096' },
+  { id: 2, name: '凡人', description: '芸芸众生中的一员，不好不坏，有缘可入仙途。若有大机缘，亦可成就一番事业。', rarity: 2, color: '#E2E8F0' },
+  { id: 3, name: '俊杰', description: '百里挑一的人才，略有不凡，在宗门中可为内门弟子。悟性尚可，勤勉修行有望窥得大道门径。', rarity: 3, color: '#63B3ED' },
+  { id: 4, name: '天骄', description: '千年难遇的奇才，注定耀眼，是宗门未来的希望。天资聪颖，修行速度远超常人，往往能越阶而战。', rarity: 4, color: '#9F7AEA' },
+  { id: 5, name: '妖孽', description: '万古无一的怪物，逆天而行，可与上古神魔比肩。打破常理的存在，天道似乎都对其格外宽容或格外严苛。', rarity: 5, color: '#F6E05E' },
+  { id: 6, name: '谪仙转世', description: '仙人转世，天生道胎，记忆蒙尘但灵性不昧，修行一日千里。自带仙气，凡尘俗世的法则难以束缚。', rarity: 6, color: '#F56565' },
+  { id: 7, name: '大道之子', description: '大道化身，天生与道相合，万法皆通，是此纪元的应劫之人。言出法随，气运逆天，整个世界都在为其让路。', rarity: 7, color: '#ED8936' },
 ];
 
 // =======================================================================
 //                           本地出身数据
 // =======================================================================
 export const LOCAL_ORIGINS: Omit<Origin, 'source'>[] = [
-  { id: 1, name: '山野遗孤', description: '自幼在山野中长大，与猛兽为伴，磨练出坚韧的意志和过人的体魄。', talent_cost: 0, attribute_modifiers: { root_bone: 1 }, rarity: 3 },
-  { id: 2, name: '书香门第', description: '出身于官宦世家，饱读诗书，对天地至理有超乎常人的理解力。', talent_cost: 2, attribute_modifiers: { comprehension: 2 }, rarity: 3 },
-  { id: 3, name: '商贾之子', description: '生于富贵之家，精通人情世故，处事圆滑，魅力非凡。', talent_cost: 2, attribute_modifiers: { charm: 2 }, rarity: 3 },
-  { id: 4, name: '将门之后', description: '名将的后代，血脉中流淌着勇武与煞气，心性坚定。', talent_cost: 3, attribute_modifiers: { temperament: 2, root_bone: 1 }, rarity: 3 },
-  { id: 5, name: '散修传人', description: '你的师父是一位游戏风尘的强大散修，你继承了他的部分衣钵和见识。', talent_cost: 4, attribute_modifiers: { comprehension: 1, temperament: 1 }, rarity: 4 },
-  { id: 6, name: '魔道卧底', description: '你出身名门正派，却被派往魔道执行卧底任务，心性远超常人。', talent_cost: 1, attribute_modifiers: { temperament: 3 }, rarity: 4 },
-  { id: 7, name: '重生者', description: '你保留着前世的记忆，虽然修为尽失，但对功法和未来的大事了如指掌。', talent_cost: 5, attribute_modifiers: { comprehension: 2, luck: 1 }, rarity: 5 },
-  { id: 8, name: '仙人后裔', description: '你的血脉中流淌着稀薄的仙人之血，天生灵性十足，修炼速度略快于常人。', talent_cost: 6, attribute_modifiers: { spirit: 2, root_bone: 1 }, rarity: 5 },
-  { id: 9, name: '夺舍老怪', description: '你是一名夺舍重生的老怪物，虽然占据了年轻的肉体，但灵魂中蕴含着庞大的神识力量。', talent_cost: 7, attribute_modifiers: { comprehension: 3, temperament: -1 }, rarity: 5 },
-  { id: 10, name: '山神庙祝', description: '你从小在山神庙长大，日夜与香火为伴，神魂受到滋养，对鬼神之事有特殊感应。', talent_cost: 2, attribute_modifiers: { spirit: 2 }, rarity: 3 },
-  { id: 11, name: '渔家少年', description: '常年在江河湖海中讨生活，水性极佳，体魄强健。', talent_cost: 1, attribute_modifiers: { root_bone: 2 }, rarity: 2 },
-  { id: 12, name: '王朝皇子', description: '生于凡人王朝的权力之巅，自幼享受锦衣玉食和最好的教育，但与修仙界的接触较少。', talent_cost: 3, attribute_modifiers: { charm: 2, temperament: 1 }, rarity: 4 },
-  { id: 13, name: '药童出身', description: '自幼在丹房长大，日夜与灵药为伴，对药理有超常的敏感。', talent_cost: 2, attribute_modifiers: { spirit: 1, comprehension: 1 }, rarity: 3 },
-  { id: 14, name: '阵法学徒', description: '师从阵法大师，自小研习阵法纹路，对空间感知极其敏锐。', talent_cost: 3, attribute_modifiers: { comprehension: 2, spirit: 1 }, rarity: 4 },
-  { id: 15, name: '猎妖世家', description: '祖上世代以猎妖为生，血脉中蕴含微弱的妖族之力，对妖气极其敏感。', talent_cost: 4, attribute_modifiers: { root_bone: 2, temperament: 1 }, rarity: 4 },
-  { id: 16, name: '流浪乞丐', description: '自幼流落街头，饱经风霜，磨练出超凡的意志和适应能力。', talent_cost: -1, attribute_modifiers: { temperament: 2, luck: -1 }, rarity: 2 },
-  { id: 17, name: '矿奴余生', description: '曾是灵矿奴隶，在暗无天日的矿洞中挣扎求生，体魄强健但缺乏灵性。', talent_cost: 0, attribute_modifiers: { root_bone: 3, spirit: -1 }, rarity: 2 },
-  { id: 18, name: '画师传人', description: '师承名家，精通丹青之道，对符箓有天生的理解力。', talent_cost: 3, attribute_modifiers: { comprehension: 1, charm: 2 }, rarity: 3 },
-  { id: 19, name: '古墓守陵人', description: '世代守护古墓，长期与死气阴气打交道，对鬼道有独特感悟。', talent_cost: 2, attribute_modifiers: { temperament: 2, spirit: 1 }, rarity: 4 },
-  { id: 20, name: '戏班伶人', description: '自幼学戏，擅长察言观色，魅力非凡，但修道之心不够坚定。', talent_cost: 1, attribute_modifiers: { charm: 3, temperament: -1 }, rarity: 2 },
-  { id: 21, name: '星象世家', description: '家族世代观星测运，你自小研习星象之术，对天地规律有独特理解。', talent_cost: 5, attribute_modifiers: { comprehension: 2, luck: 2 }, rarity: 5 },
-  { id: 22, name: '部落萨满', description: '出身蛮荒部落，继承了萨满的血脉，对自然之力有天生的亲和。', talent_cost: 4, attribute_modifiers: { spirit: 2, root_bone: 1 }, rarity: 4 },
-  { id: 23, name: '孤岛遗民', description: '生于与世隔绝的孤岛，保留着上古时代的原始修行法门。', talent_cost: 3, attribute_modifiers: { temperament: 2, comprehension: 1 }, rarity: 4 },
-  { id: 24, name: '亡国遗孤', description: '国破家亡，历经苦难，心性坚韧如铁，但背负着沉重的仇恨。', talent_cost: 2, attribute_modifiers: { temperament: 3, luck: -1 }, rarity: 3 }
+  { id: 1, name: '山野遗孤', description: '自幼在山野中长大，与猛兽为伴，磨练出坚韧的意志和过人的体魄。', rarity: 3 },
+  { id: 2, name: '书香门第', description: '出身于官宦世家，饱读诗书，对天地至理有超乎常人的理解力。', rarity: 3 },
+  { id: 3, name: '商贾之子', description: '生于富贵之家，精通人情世故，处事圆滑，魅力非凡。', rarity: 3 },
+  { id: 4, name: '将门之后', description: '名将的后代，血脉中流淌着勇武与煞气，心性坚定。', rarity: 3 },
+  { id: 5, name: '散修传人', description: '你的师父是一位游戏风尘的强大散修，你继承了他的部分衣钵和见识。', rarity: 4 },
+  { id: 6, name: '魔道卧底', description: '你出身名门正派，却被派往魔道执行卧底任务，心性远超常人。', rarity: 4 },
+  { id: 7, name: '重生者', description: '你保留着前世的记忆，虽然修为尽失，但对功法和未来的大事了如指掌。', rarity: 5 },
+  { id: 8, name: '仙人后裔', description: '你的血脉中流淌着稀薄的仙人之血，天生灵性十足，修炼速度略快于常人。', rarity: 5 },
+  { id: 9, name: '夺舍老怪', description: '你是一名夺舍重生的老怪物，虽然占据了年轻的肉体，但灵魂中蕴含着庞大的神识力量。', rarity: 5 },
+  { id: 10, name: '山神庙祝', description: '你从小在山神庙长大，日夜与香火为伴，神魂受到滋养，对鬼神之事有特殊感应。', rarity: 3 },
+  { id: 11, name: '渔家少年', description: '常年在江河湖海中讨生活，水性极佳，体魄强健。', rarity: 2 },
+  { id: 12, name: '王朝皇子', description: '生于凡人王朝的权力之巅，自幼享受锦衣玉食和最好的教育，但与修仙界的接触较少。', rarity: 4 },
+  { id: 13, name: '药童出身', description: '自幼在丹房长大，日夜与灵药为伴，对药理有超常的敏感。', rarity: 3 },
+  { id: 14, name: '阵法学徒', description: '师从阵法大师，自小研习阵法纹路，对空间感知极其敏锐。', rarity: 4 },
+  { id: 15, name: '猎妖世家', description: '祖上世代以猎妖为生，血脉中蕴含微弱的妖族之力，对妖气极其敏感。', rarity: 4 },
+  { id: 16, name: '流浪乞丐', description: '自幼流落街头，饱经风霜，磨练出超凡的意志和适应能力。', rarity: 2 },
+  { id: 17, name: '矿奴余生', description: '曾是灵矿奴隶，在暗无天日的矿洞中挣扎求生，体魄强健但缺乏灵性。', rarity: 2 },
+  { id: 18, name: '画师传人', description: '师承名家，精通丹青之道，对符箓有天生的理解力。', rarity: 3 },
+  { id: 19, name: '古墓守陵人', description: '世代守护古墓，长期与死气阴气打交道，对鬼道有独特感悟。', rarity: 4 },
+  { id: 20, name: '戏班伶人', description: '自幼学戏，擅长察言观色，魅力非凡，但修道之心不够坚定。', rarity: 2 },
+  { id: 21, name: '星象世家', description: '家族世代观星测运，你自小研习星象之术，对天地规律有独特理解。', rarity: 5 },
+  { id: 22, name: '部落萨满', description: '出身蛮荒部落，继承了萨满的血脉，对自然之力有天生的亲和。', rarity: 4 },
+  { id: 23, name: '孤岛遗民', description: '生于与世隔绝的孤岛，保留着上古时代的原始修行法门。', rarity: 4 },
+  { id: 24, name: '亡国遗孤', description: '国破家亡，历经苦难，心性坚韧如铁，但背负着沉重的仇恨。', rarity: 3 }
 ];
 
 // =======================================================================
@@ -105,7 +105,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.6x',
     special_effects: ['金系法术威力+50%', '器物亲和+30%', '金属感知'],
     base_multiplier: 1.6,
-    talent_cost: 10,
     rarity: 3
   },
   {
@@ -116,7 +115,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.6x',
     special_effects: ['木系法术威力+50%', '生命力恢复+40%', '植物沟通'],
     base_multiplier: 1.6,
-    talent_cost: 10,
     rarity: 3
   },
   {
@@ -127,7 +125,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.6x',
     special_effects: ['水系法术威力+50%', '灵气恢复+40%', '水体感知'],
     base_multiplier: 1.6,
-    talent_cost: 10,
     rarity: 3
   },
   {
@@ -138,7 +135,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.6x',
     special_effects: ['火系法术威力+50%', '爆发伤害+60%', '火焰免疫'],
     base_multiplier: 1.6,
-    talent_cost: 10,
     rarity: 3
   },
   {
@@ -149,7 +145,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.6x',
     special_effects: ['土系法术威力+50%', '防御力+40%', '大地感知'],
     base_multiplier: 1.6,
-    talent_cost: 10,
     rarity: 3
   },
 
@@ -162,7 +157,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.3x',
     special_effects: ['金系法术威力+25%', '器物亲和+15%'],
     base_multiplier: 1.3,
-    talent_cost: 6,
     rarity: 2
   },
   {
@@ -173,7 +167,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.3x',
     special_effects: ['火系法术威力+25%', '爆发伤害+30%'],
     base_multiplier: 1.3,
-    talent_cost: 6,
     rarity: 2
   },
 
@@ -186,7 +179,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '2.0x',
     special_effects: ['雷系法术威力+80%', '雷霆免疫', '速度+50%', '穿透攻击'],
     base_multiplier: 2.0,
-    talent_cost: 15,
     rarity: 4
   },
   {
@@ -197,7 +189,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '2.0x',
     special_effects: ['冰系法术威力+80%', '减速效果+100%', '冰霜免疫', '空间冻结'],
     base_multiplier: 2.0,
-    talent_cost: 15,
     rarity: 4
   },
 
@@ -210,7 +201,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '0.8x(前期) → 2.8x(后期)',
     special_effects: ['全系法术亲和', '无属性限制', '越阶战斗+50%', '突破概率+30%'],
     base_multiplier: 2.8,
-    talent_cost: 25,
     rarity: 5
   },
 
@@ -223,7 +213,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '0.5x',
     special_effects: ['根基极其稳固', '突破后实力暴增+100%', '天劫抗性+80%', '逆天改命'],
     base_multiplier: 0.5,
-    talent_cost: -5,
     rarity: 4
   },
 
@@ -236,7 +225,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.0x',
     special_effects: ['平凡之道', '大器晚成'],
     base_multiplier: 1.0,
-    talent_cost: 0,
     rarity: 1
   },
   {
@@ -247,7 +235,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.1x',
     special_effects: ['风系法术威力+15%', '移动速度+20%'],
     base_multiplier: 1.1,
-    talent_cost: 3,
     rarity: 1
   },
   {
@@ -258,7 +245,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '2.0x',
     special_effects: ['暗系法术威力+80%', '隐身能力', '暗夜增幅+50%', '影遁'],
     base_multiplier: 2.0,
-    talent_cost: 15,
     rarity: 4
   },
   {
@@ -269,7 +255,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '2.0x',
     special_effects: ['光系法术威力+80%', '邪祟克制+100%', '治愈增幅', '圣光庇护'],
     base_multiplier: 2.0,
-    talent_cost: 15,
     rarity: 4
   },
   {
@@ -280,7 +265,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.8x',
     special_effects: ['血系法术威力+70%', '吸血恢复', '嗜血狂化', '魔道亲和'],
     base_multiplier: 1.8,
-    talent_cost: 10,
     rarity: 4
   },
   {
@@ -291,7 +275,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.7x',
     special_effects: ['死灵法术威力+60%', '骸骨操控', '死气免疫', '鬼道天赋'],
     base_multiplier: 1.7,
-    talent_cost: 8,
     rarity: 4
   },
   {
@@ -302,7 +285,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.3x',
     special_effects: ['木系法术威力+25%', '生命力恢复+20%'],
     base_multiplier: 1.3,
-    talent_cost: 6,
     rarity: 2
   },
   {
@@ -313,7 +295,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.3x',
     special_effects: ['水系法术威力+25%', '灵气恢复+20%'],
     base_multiplier: 1.3,
-    talent_cost: 6,
     rarity: 2
   },
   {
@@ -324,7 +305,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.3x',
     special_effects: ['土系法术威力+25%', '防御力+20%'],
     base_multiplier: 1.3,
-    talent_cost: 6,
     rarity: 2
   },
   {
@@ -335,7 +315,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '2.0x',
     special_effects: ['毒系法术威力+80%', '百毒不侵', '剧毒增幅', '毒素感知'],
     base_multiplier: 2.0,
-    talent_cost: 15,
     rarity: 4
   },
   {
@@ -346,7 +325,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '1.8x',
     special_effects: ['双系法术亲和', '融合突破+30%', '双修加成'],
     base_multiplier: 1.8,
-    talent_cost: 14,
     rarity: 4
   },
   {
@@ -357,7 +335,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '0.9x(前期) → 3.0x(后期)',
     special_effects: ['空间法术精通', '虚空穿梭', '空间锁定', '次元斩'],
     base_multiplier: 3.0,
-    talent_cost: 25,
     rarity: 5
   },
   {
@@ -368,7 +345,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '0.8x(前期) → 3.2x(后期)',
     special_effects: ['时间法术精通', '时光倒流', '因果推演', '时间加速'],
     base_multiplier: 3.2,
-    talent_cost: 28,
     rarity: 5
   },
   {
@@ -379,7 +355,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '0.85x(前期) → 2.9x(后期)',
     special_effects: ['星辰之力', '星图演化', '星光庇护', '星陨术'],
     base_multiplier: 2.9,
-    talent_cost: 26,
     rarity: 5
   },
   {
@@ -390,7 +365,6 @@ export const LOCAL_SPIRIT_ROOTS: Omit<SpiritRoot, 'source'>[] = [
     cultivation_speed: '0.9x(前期) → 3.1x(后期)',
     special_effects: ['阴阳调和', '两仪归一', '太极生威', '阴阳逆转'],
     base_multiplier: 3.1,
-    talent_cost: 27,
     rarity: 5
   },
 ];
@@ -404,336 +378,210 @@ export const LOCAL_TALENTS: Omit<Talent, 'source'>[] = [
     id: 1,
     name: '天命主角',
     description: '气运惊人，总是能在绝境中逢生，获得意想不到的机缘。',
-    talent_cost: 15,
     rarity: 5,
-    effects: [
-      { 类型: '后天六司', 目标: '气运', 数值: 8 },
-      { 类型: '特殊能力', 名称: '逢凶化吉', 数值: 0.1 }
-    ]
+    效果: { 类型: '升档', 判定: ['探索'] }
   },
   {
     id: 2,
     name: '剑道独尊',
     description: '天生剑心通明，任何剑法一看便会，且威力倍增。',
-    talent_cost: 12,
     rarity: 5,
-    effects: [
-      { 类型: '技能加成', 技能: '剑法', 数值: 0.2 },
-      { 类型: '后天六司', 目标: '根骨', 数值: 3 }
-    ]
+    效果: { 类型: '升档', 判定: ['战斗'] }
   },
   {
     id: 3,
     name: '丹道圣手',
     description: '对药理有超凡的领悟力，炼丹成功率与品质大幅提升。',
-    talent_cost: 12,
     rarity: 5,
-    effects: [
-      { 类型: '技能加成', 技能: '炼丹', 数值: 0.15 },
-      { 类型: '后天六司', 目标: '悟性', 数值: 2 }
-    ]
+    效果: { 类型: '升档', 判定: ['炼制', '修炼'] }
   },
   {
     id: 4,
     name: '阵法大师',
     description: '对阵法有极高的天赋，学习和布置阵法的效率大大提高。',
-    talent_cost: 8,
     rarity: 4,
-    effects: [
-      { 类型: '技能加成', 技能: '阵法', 数值: 0.12 },
-      { 类型: '后天六司', 目标: '悟性', 数值: 2 }
-    ]
+    效果: { 类型: '升档', 判定: ['炼制', '修炼'] }
   },
   {
     id: 5,
     name: '炼器鬼才',
     description: '天生对各种材料有敏锐的感知，炼器时更容易出现极品。',
-    talent_cost: 8,
     rarity: 4,
-    effects: [
-      { 类型: '技能加成', 技能: '炼器', 数值: 0.1 },
-      { 类型: '特殊能力', 名称: '材料感知', 数值: 1 }
-    ]
+    效果: { 类型: '升档', 判定: ['炼制'] }
   },
   {
     id: 6,
     name: '多宝童子',
     description: '出门历练时，更容易发现天材地宝。',
-    talent_cost: 7,
     rarity: 4,
-    effects: [
-      { 类型: '后天六司', 目标: '气运', 数值: 3 },
-      { 类型: '特殊能力', 名称: '寻宝天赋', 数值: 0.15 }
-    ]
+    效果: { 类型: '升档', 判定: ['探索'] }
   },
   {
     id: 7,
     name: '体修奇才',
     description: '肉身天生强横，气血旺盛，适合修炼体修功法。',
-    talent_cost: 5,
     rarity: 3,
-    effects: [
-      { 类型: '后天六司', 目标: '根骨', 数值: 3 },
-      { 类型: '特殊能力', 名称: '体修天赋', 数值: 0.1 }
-    ]
+    效果: { 类型: '升档', 判定: ['战斗'] }
   },
   {
     id: 8,
     name: '神识过人',
     description: '天生神识强大，不易被心魔入侵，施展神识秘术效果更佳。',
-    talent_cost: 5,
     rarity: 3,
-    effects: [
-      { 类型: '后天六司', 目标: '悟性', 数值: 3 },
-      { 类型: '特殊能力', 名称: '心魔抗性', 数值: 0.1 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '炼制'] }
   },
   {
     id: 9,
     name: '身法鬼魅',
     description: '身法飘逸，战斗中闪避能力更强。',
-    talent_cost: 4,
     rarity: 3,
-    effects: [
-      { 类型: '后天六司', 目标: '灵性', 数值: 2 },
-      { 类型: '特殊能力', 名称: '闪避天赋', 数值: 0.08 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '感知'] }
   },
   {
     id: 10,
     name: '农夫之子',
     description: '出身凡人，心性坚韧，对灵植有额外的亲和力。',
-    talent_cost: 2,
     rarity: 2,
-    effects: [
-      { 类型: '后天六司', 目标: '心性', 数值: 1 },
-      { 类型: '特殊能力', 名称: '灵植亲和', 数值: 0.1 }
-    ]
+    效果: { 类型: '升档', 判定: ['战斗'] }
   },
   {
     id: 11,
     name: '过目不忘',
     description: '记忆力超群，学习功法秘籍速度加快。',
-    talent_cost: 2,
     rarity: 2,
-    effects: [
-      { 类型: '后天六司', 目标: '悟性', 数值: 2 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '炼制'] }
   },
   {
     id: 12,
     name: '老实人',
     description: '与人交易时，不容易被欺骗。',
-    talent_cost: 1,
     rarity: 1,
-    effects: [
-      { 类型: '特殊能力', 名称: '防欺诈', 数值: 1 }
-    ]
+    效果: { 类型: '升档', 判定: ['探索'] }
   },
   {
     id: 13,
     name: '一诺千金',
     description: '你的承诺极具分量，更容易获得他人的信任与好感。',
-    talent_cost: 3,
     rarity: 2,
-    effects: [
-      { 类型: '后天六司', 目标: '魅力', 数值: 2 }
-    ]
+    效果: { 类型: '升档', 判定: ['社交'] }
   },
   {
     id: 14,
     name: '天生毒体',
     description: '百毒不侵，且能更好地驾驭毒功，但常人不敢轻易接近。',
-    talent_cost: 6,
     rarity: 4,
-    effects: [
-      { 类型: '特殊能力', 名称: '毒素免疫', 数值: 1 },
-      { 类型: '技能加成', 技能: '毒术', 数值: 0.15 },
-      { 类型: '后天六司', 目标: '魅力', 数值: -2 }
-    ]
+    效果: { 类型: '降档', 判定: ['社交'] }
   },
   {
     id: 15,
     name: '画龙点睛',
     description: '在制作符箓时，有一定几率产生意想不到的强大效果。',
-    talent_cost: 4,
     rarity: 3,
-    effects: [
-      { 类型: '技能加成', 技能: '符箓', 数值: 0.1 },
-      { 类型: '特殊能力', 名称: '符箓变异', 数值: 0.05 }
-    ]
+    效果: { 类型: '升档', 判定: ['炼制'] }
   },
   {
     id: 16,
     name: '顶级魅力',
     description: '天生丽质，气质非凡，魅力超群。无论走到哪里都是众人瞩目的焦点，极容易获得他人的好感与信任。在社交场合如鱼得水，能够以言语和魅力化解大部分冲突。',
-    talent_cost: 8,
     rarity: 4,
-    effects: [
-      { 类型: '后天六司', 目标: '魅力', 数值: 5 },
-      { 类型: '特殊能力', 名称: '魅力光环', 数值: 0.2 },
-      { 类型: '特殊能力', 名称: '社交天赋', 数值: 0.15 }
-    ]
+    效果: { 类型: '升档', 判定: ['社交'] }
   },
   {
     id: 17,
     name: '道心坚固',
     description: '道心如铁，心魔难侵。突破时更不容易走火入魔，受到诱惑和幻术影响的几率大幅降低。',
-    talent_cost: 6,
     rarity: 4,
-    effects: [
-      { 类型: '后天六司', 目标: '心性', 数值: 3 },
-      { 类型: '特殊能力', 名称: '心魔抗性', 数值: 0.3 }
-    ]
+    效果: { 类型: '升档', 判定: ['战斗'] }
   },
   {
     id: 18,
     name: '天生神力',
     description: '天生力大无穷，体质远超常人。擅长近战搏杀，气血旺盛。',
-    talent_cost: 5,
     rarity: 3,
-    effects: [
-      { 类型: '后天六司', 目标: '根骨', 数值: 4 },
-      { 类型: '特殊能力', 名称: '近战增幅', 数值: 0.2 }
-    ]
+    效果: { 类型: '升档', 判定: ['战斗'] }
   },
   {
     id: 19,
     name: '灵觉敏锐',
     description: '六感超凡，对危险有本能的预感。在战斗和探险中能够提前感知到威胁。',
-    talent_cost: 4,
     rarity: 3,
-    effects: [
-      { 类型: '后天六司', 目标: '灵性', 数值: 3 },
-      { 类型: '特殊能力', 名称: '危险感知', 数值: 1 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '感知'] }
   },
   {
     id: 20,
     name: '夜猫子',
     description: '夜晚精神百倍，修炼效率提升。但白天会感到困倦。',
-    talent_cost: 1,
     rarity: 2,
-    effects: [
-      { 类型: '特殊能力', 名称: '夜间修炼加速', 数值: 0.3 }
-    ]
+    效果: { 类型: '升档', 判定: ['探索'] }
   },
   {
     id: 21,
     name: '天道眷顾',
     description: '受天道眷顾，突破时成功率更高，遭遇天劫时威力减弱。',
-    talent_cost: 10,
     rarity: 5,
-    effects: [
-      { 类型: '后天六司', 目标: '气运', 数值: 5 },
-      { 类型: '特殊能力', 名称: '突破成功率', 数值: 0.2 },
-      { 类型: '特殊能力', 名称: '天劫削弱', 数值: 0.15 }
-    ]
+    效果: { 类型: '升档', 判定: ['探索'] }
   },
   {
     id: 22,
     name: '剑骨天成',
     description: '天生剑骨，与剑有莫名的契合。剑法威力倍增，领悟剑意速度极快。',
-    talent_cost: 10,
     rarity: 5,
-    effects: [
-      { 类型: '后天六司', 目标: '根骨', 数值: 2 },
-      { 类型: '技能加成', 技能: '剑法', 数值: 0.25 },
-      { 类型: '特殊能力', 名称: '剑意感悟', 数值: 0.2 }
-    ]
+    效果: { 类型: '升档', 判定: ['战斗'] }
   },
   {
     id: 23,
     name: '天生道体',
     description: '传说中的道体，天生契合天地大道，修炼任何功法都事半功倍。',
-    talent_cost: 18,
     rarity: 5,
-    effects: [
-      { 类型: '后天六司', 目标: '悟性', 数值: 4 },
-      { 类型: '后天六司', 目标: '灵性', 数值: 4 },
-      { 类型: '特殊能力', 名称: '万法精通', 数值: 0.3 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '炼制', '感知'] }
   },
   {
     id: 24,
     name: '符道奇才',
     description: '对符箓有超凡的领悟，绘制符箓成功率高，威力强大。',
-    talent_cost: 7,
     rarity: 4,
-    effects: [
-      { 类型: '后天六司', 目标: '悟性', 数值: 2 },
-      { 类型: '技能加成', 技能: '符箓', 数值: 0.2 },
-      { 类型: '特殊能力', 名称: '符箓精通', 数值: 0.15 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '炼制'] }
   },
   {
     id: 25,
     name: '灵兽亲和',
     description: '天生亲和灵兽，更容易收服和沟通灵兽，灵兽战力提升。',
-    talent_cost: 6,
     rarity: 4,
-    effects: [
-      { 类型: '后天六司', 目标: '魅力', 数值: 2 },
-      { 类型: '特殊能力', 名称: '灵兽契约', 数值: 0.3 },
-      { 类型: '特殊能力', 名称: '灵兽战力', 数值: 0.2 }
-    ]
+    效果: { 类型: '升档', 判定: ['社交'] }
   },
   {
     id: 26,
     name: '天生魔心',
     description: '心性偏向魔道，修炼魔功速度极快，但容易走火入魔。正道功法修炼困难。',
-    talent_cost: 5,
     rarity: 4,
-    effects: [
-      { 类型: '后天六司', 目标: '心性', 数值: -2 },
-      { 类型: '特殊能力', 名称: '魔功加速', 数值: 0.4 },
-      { 类型: '特殊能力', 名称: '走火入魔', 数值: 0.15 }
-    ]
+    效果: { 类型: '降档', 判定: ['战斗'] }
   },
   {
     id: 27,
     name: '器道宗师',
     description: '对炼器有非凡的天赋，炼制的法器品质更高，成功率更高。',
-    talent_cost: 9,
     rarity: 4,
-    effects: [
-      { 类型: '后天六司', 目标: '悟性', 数值: 2 },
-      { 类型: '技能加成', 技能: '炼器', 数值: 0.25 },
-      { 类型: '特殊能力', 名称: '极品概率', 数值: 0.1 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '炼制'] }
   },
   {
     id: 28,
     name: '孤星命格',
     description: '天煞孤星，注定孤独一生。气运极低，但在绝境中更容易突破。',
-    talent_cost: -3,
     rarity: 3,
-    effects: [
-      { 类型: '后天六司', 目标: '气运', 数值: -5 },
-      { 类型: '特殊能力', 名称: '绝境突破', 数值: 0.3 }
-    ]
+    效果: { 类型: '降档', 判定: ['探索'] }
   },
   {
     id: 29,
     name: '先知梦境',
     description: '偶尔能在梦中窥见未来的片段，提前规避危险或把握机缘。',
-    talent_cost: 8,
     rarity: 5,
-    effects: [
-      { 类型: '后天六司', 目标: '悟性', 数值: 2 },
-      { 类型: '后天六司', 目标: '气运', 数值: 3 },
-      { 类型: '特殊能力', 名称: '预知危险', 数值: 1 }
-    ]
+    效果: { 类型: '升档', 判定: ['修炼', '炼制', '探索'] }
   },
   {
     id: 30,
     name: '长生体质',
     description: '天生寿元悠长，比常人更不易衰老，有更多时间追求大道。',
-    talent_cost: 12,
     rarity: 5,
-    effects: [
-      { 类型: '后天六司', 目标: '根骨', 数值: 3 },
-      { 类型: '特殊能力', 名称: '寿命延长', 数值: 0.3 }
-    ]
+    效果: { 类型: '升档', 判定: ['战斗'] }
   }
 ];

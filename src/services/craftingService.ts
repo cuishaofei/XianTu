@@ -61,7 +61,6 @@ export function resourcePlan(p: Pick<CraftParams, 'manaPercent' | 'spiritPercent
 /** 校验并返回 物品ID → 需要数量 */
 function validate(p: CraftParams): { need: Map<string, number>; materials: Item[] } {
   const gs = useGameStateStore();
-  if (!(gs.character as any)?.先天六司) throw new Error('角色数据未就绪，无法炼制');
   if (!gs.attributes) throw new Error('角色属性未就绪，无法炼制');
   const ids = p.slotItemIds.filter(Boolean);
   if (!ids.length) throw new Error('请先放入材料');
@@ -95,8 +94,6 @@ function characterSnapshot() {
     .map(([name, d]) => `${name}·阶段${daoStageIndex(d)}`)
     .slice(0, 20);
   return {
-    先天六司: c?.先天六司 ?? {},
-    后天六司: c?.后天六司 ?? {},
     大道摘要: list,
     境界: a?.境界?.名称 ? `${a.境界.名称}${a.境界.阶段 ? '·' + a.境界.阶段 : ''}` : '',
   };
@@ -149,8 +146,6 @@ export async function craft(p: CraftParams, overrideRate?: number): Promise<Craf
 
   const computed = computeCrafting({
     materials,
-    innate: (gs.character as any)?.先天六司 ?? {},
-    post: (gs.character as any)?.后天六司 ?? {},
     thousandDao: gs.thousandDao as any,
     options: {
       type: p.type,

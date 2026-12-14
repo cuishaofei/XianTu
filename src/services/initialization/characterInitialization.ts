@@ -133,52 +133,33 @@ async function robustAICall<T>(
 }
 
 /**
- * 计算角色的初始属性值
+ * 凡人基准属性：仅在 AI 未给出初始属性时兜底。
+ * 正常流程下初始气血/灵气/神识/寿命由开局 AI 依出身、灵根与年岁写入，这里不再由属性点推导。
  */
-export function calculateInitialAttributes(baseInfo: CharacterBaseInfo, age: number): PlayerStatus {
-  const { 先天六司 } = baseInfo;
-
-  // 确保先天六司都是有效的数值，避免NaN
-  // ⚠️ 使用 ?? 而不是 ||，因为 || 会将 0 视为 falsy 值
-  const 根骨 = Number(先天六司?.根骨 ?? 0);
-  const 灵性 = Number(先天六司?.灵性 ?? 0);
-  const 悟性 = Number(先天六司?.悟性 ?? 0);
-
-  // 基础属性计算公式
-  const 初始气血 = 100 + 根骨 * 10;
-  const 初始灵气 = 50 + 灵性 * 5;
-  const 初始神识 = 30 + 悟性 * 3;
-
-  // -- 寿命计算逻辑 --
-  const 基础寿命 = 80; // 凡人基础寿命
-  const 根骨寿命系数 = 5; // 每点根骨增加5年寿命
-  const 最大寿命 = 基础寿命 + 根骨 * 根骨寿命系数;
-
-  console.log(`[角色初始化] 属性计算: 气血=${初始气血}, 灵气=${初始灵气}, 神识=${初始神识}, 年龄=${age}/${最大寿命}`);
-  console.log(`[角色初始化] 先天六司: 根骨=${根骨}, 灵性=${灵性}, 悟性=${悟性}`);
+export function calculateInitialAttributes(age: number): PlayerStatus {
+  const 初始气血 = 100
+  const 初始灵气 = 30
+  const 初始神识 = 20
+  const 最大寿命 = 80
 
   return {
     境界: {
-      名称: "凡人",
-      阶段: "",
+      名称: '凡人',
+      阶段: '',
       当前进度: 0,
       下一级所需: 100,
-      突破描述: "引气入体，感悟天地灵气，踏上修仙第一步"
+      突破描述: '引气入体，感悟天地灵气，踏上修仙第一步',
     },
-    声望: 0, // 声望应该是数字类型
+    声望: 0,
     位置: {
-      描述: "位置生成失败" // 标记为错误状态而不是默认值
+      描述: '位置生成失败',
     },
     气血: { 当前: 初始气血, 上限: 初始气血 },
     灵气: { 当前: 初始灵气, 上限: 初始灵气 },
     神识: { 当前: 初始神识, 上限: 初始神识 },
-    寿命: { 当前: age, 上限: 最大寿命 }
-  };
+    寿命: { 当前: age, 上限: 最大寿命 },
+  }
 }
-
-// =================================================================
-// #region 角色初始化 - 辅助函数
-// =================================================================
 
 /**
  * 准备初始存档数据结构
@@ -188,7 +169,6 @@ export function calculateInitialAttributes(baseInfo: CharacterBaseInfo, age: num
  */
 function prepareInitialData(baseInfo: CharacterBaseInfo, age: number, settings: CharacterProfileSettings): { saveData: SaveData; processedBaseInfo: CharacterBaseInfo } {
   console.log('[初始化流程] 1. 准备初始存档数据');
-  console.log('[初始化流程] prepareInitialData 接收到的 baseInfo.先天六司:', baseInfo.先天六司);
 
   // 深度克隆以移除响应式代理
   // 直接使用 JSON 方式，因为 baseInfo 可能包含 Vue 响应式对象
@@ -196,7 +176,6 @@ function prepareInitialData(baseInfo: CharacterBaseInfo, age: number, settings: 
   try {
     // 使用 JSON 序列化来移除响应式代理和不可序列化的属性
     processedBaseInfo = JSON.parse(JSON.stringify(baseInfo));
-    console.log('[初始化流程] JSON 序列化后的 processedBaseInfo.先天六司:', processedBaseInfo.先天六司);
   } catch (jsonError) {
     console.error('[角色初始化] JSON 序列化失败，使用原始对象', jsonError);
     processedBaseInfo = baseInfo;
@@ -224,19 +203,6 @@ function prepareInitialData(baseInfo: CharacterBaseInfo, age: number, settings: 
   // AI 会根据提示词中的引导，创造性地生成独特的灵根和出生
   // 这样可以避免固定的套路，每次初始化都会有不同的结果
 
-  // 确保后天六司存在，开局默认全为0
-  if (!processedBaseInfo.后天六司) {
-    processedBaseInfo.后天六司 = {
-      根骨: 0,
-      灵性: 0,
-      悟性: 0,
-      气运: 0,
-      魅力: 0,
-      心性: 0
-    };
-    console.log('[角色初始化] 初始化后天六司为全0');
-  }
-
   if (isRandomSpiritRoot(processedBaseInfo.灵根)) {
     console.log('[灵根生成] 检测到随机灵根，将由 AI 创造性生成');
     // 保留"随机灵根"字符串，让 AI 处理
@@ -251,7 +217,7 @@ function prepareInitialData(baseInfo: CharacterBaseInfo, age: number, settings: 
   }
 
   // 计算初始属性
-  const playerStatus = calculateInitialAttributes(processedBaseInfo, age);
+  const playerStatus = calculateInitialAttributes(age);
   const attributes = {
     境界: playerStatus.境界,
     声望: playerStatus.声望,
@@ -298,7 +264,6 @@ function prepareInitialData(baseInfo: CharacterBaseInfo, age: number, settings: 
     历史: { 叙事: [] },
     系统: {
       规则: {
-        属性上限: { 先天六司: { 每项上限: 10 } },
         // 装备系统
         装备系统: '装备存储引用{物品ID,名称}，完整数据在背包.物品中',
         品质控制: '严格遵守境界对应品质范围，仙品世界上几乎没有，每一个都是令世界动荡的存在，神品不存在'
@@ -458,7 +423,6 @@ async function generateOpeningScene(saveData: SaveData, baseInfo: CharacterBaseI
     origin: baseInfo.出生,     // 现在是完整对象或"随机出身"
     spiritRoot: baseInfo.灵根, // 现在是完整对象或"随机灵根"
     talents: baseInfo.天赋 || [], // 现在是完整对象数组
-    attributes: (baseInfo.先天六司 || {}) as unknown as Record<string, number>,
     difficultyPrompt: characterCreationStore.currentDifficultyPrompt // 🔥 添加难度提示词
   };
 
@@ -830,24 +794,27 @@ function deriveBaseFieldsFromDetails(baseInfo: CharacterBaseInfo): CharacterBase
     derivedInfo.天赋 = [];
   }
 
-  // 6. 先天六司 (Attributes) - 用户分配的属性，强制使用不允许修改
-  const authoritativeAttributes = creationStore.attributes;
-  if (authoritativeAttributes) {
-    console.log('[数据校准] ✅ 同步用户分配的先天六司:', authoritativeAttributes);
-    derivedInfo.先天六司 = {
-      根骨: authoritativeAttributes.root_bone,
-      灵性: authoritativeAttributes.spirituality,
-      悟性: authoritativeAttributes.comprehension,
-      气运: authoritativeAttributes.fortune,
-      魅力: authoritativeAttributes.charm,
-      心性: authoritativeAttributes.temperament,
-    };
-  }
-
   console.log('[数据校准] 权威数据同步完成。');
   return derivedInfo;
 }
 
+
+/**
+ * 归一化 AI 写入的「当前/上限」对：保证为数字、非负、当前不超过上限。
+ * 初始属性由 AI 定值，这里只做自洽校验，不改动它给的数值。
+ */
+function normalizeVital(raw: unknown, fallback: { 当前: number; 上限: number }): { 当前: number; 上限: number } {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const toNum = (value: unknown, def: number) => {
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) ? Math.max(0, Math.round(n)) : def;
+  };
+  let 上限 = toNum(src.上限, fallback.上限);
+  if (上限 <= 0) 上限 = fallback.上限;
+  let 当前 = toNum(src.当前, 上限);
+  if (当前 > 上限) 当前 = 上限;
+  return { 当前, 上限 };
+}
 
 /**
  * 合并、验证并同步最终数据
@@ -870,7 +837,6 @@ async function finalizeAndSyncData(saveData: SaveData, baseInfo: CharacterBaseIn
     名字: baseInfo.名字,
     性别: baseInfo.性别,
     种族: baseInfo.种族,
-    先天六司: baseInfo.先天六司,
     天赋: baseInfo.天赋, // 强制使用玩家选择的完整天赋列表
   };
 
@@ -955,7 +921,7 @@ async function finalizeAndSyncData(saveData: SaveData, baseInfo: CharacterBaseIn
   // 此处，我们基于原始的角色选择（baseInfo）重新计算整个玩家状态，
   // 以确保其权威性和完整性，然后只保留AI对剧情至关重要的"位置"信息。
   console.log('[数据最终化] 重新计算并校准核心玩家状态...');
-  const authoritativeStatus = calculateInitialAttributes(baseInfo, age);
+  const authoritativeStatus = calculateInitialAttributes(age);
   const aiModifiedAttributes = (saveData as any).角色?.属性 ?? (saveData as any).属性 ?? {};
   // 🔥 V3格式：位置在 角色.位置 下
   const aiLocationCandidate = (saveData as any).角色?.位置 ?? (saveData as any).位置;
@@ -977,10 +943,10 @@ async function finalizeAndSyncData(saveData: SaveData, baseInfo: CharacterBaseIn
   (saveData as any).属性 = {
     境界: mergedRealm,
     声望: typeof aiModifiedAttributes.声望 === 'number' ? aiModifiedAttributes.声望 : authoritativeStatus.声望,
-    气血: aiModifiedAttributes.气血 ?? authoritativeStatus.气血,
-    灵气: aiModifiedAttributes.灵气 ?? authoritativeStatus.灵气,
-    神识: aiModifiedAttributes.神识 ?? authoritativeStatus.神识,
-    寿命: aiModifiedAttributes.寿命 ?? authoritativeStatus.寿命,
+    气血: normalizeVital(aiModifiedAttributes.气血, authoritativeStatus.气血),
+    灵气: normalizeVital(aiModifiedAttributes.灵气, authoritativeStatus.灵气),
+    神识: normalizeVital(aiModifiedAttributes.神识, authoritativeStatus.神识),
+    寿命: normalizeVital(aiModifiedAttributes.寿命, authoritativeStatus.寿命),
   };
 
   console.log('[数据最终化] 境界合并结果:', mergedRealm);
@@ -1166,7 +1132,6 @@ export async function initializeCharacter(
     (baseInfo as any).种族 = creationStore.characterPayload.race;
   }
 
-  console.log('[初始化流程] 接收到的 baseInfo.先天六司:', baseInfo.先天六司);
   try {
     throwIfCreationCancelled();
     // 步骤 1: 准备初始数据
@@ -1199,7 +1164,7 @@ export async function initializeCharacter(
     // 此处强制将我们计算的初始值重新应用到最终存档数据中，以确保数据一致性。
     // 这会保留AI对"位置"等字段的修改，同时保护"气血"、"寿命"等核心数据。
     console.log('[初始化流程] 核心属性校准：合并AI修改与初始属性...');
-    const authoritativeStatus = calculateInitialAttributes(baseInfo, age);
+    const authoritativeStatus = calculateInitialAttributes(age);
     const aiModifiedStatus = finalSaveData.状态 || {};
 
     // 合并状态：以权威计算值为基础，然后应用AI的所有修改。

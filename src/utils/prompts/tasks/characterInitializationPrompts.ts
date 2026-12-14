@@ -49,11 +49,15 @@ export const CHARACTER_INIT_TASK_PROMPT = `
    - 禁止占位文本："位置生成失败"/"无名之地"/"待生成"/"暂无"/"unknown"/"undefined"/"null"
 3. **声望**：角色.属性.声望（普通出身0-10｜宗门出身10-50｜名门出身50-100）
 4. **初始资金**：角色.背包.货币.灵石_下品（完整对象，见上例）
-5. **随机项**：灵根/出身为"随机"时，set 角色.身份.灵根 或 角色.身份.出生 为具体内容
+5. **初始属性**：set 角色.属性.气血/灵气/神识/寿命 的 当前 与 上限
+   - 依境界、出身、年岁与灵根自行定值：凡人气血百余、灵气寥寥、神识数十、寿元七八十年；灵根越好、出身越优越，上限可略高
+   - 凡人灵气接近枯竭，练气起才有可观灵气；必须与正文表现一致，不写占位数值
+   - 示例：{"action":"set","key":"角色.属性.气血","value":{"当前":110,"上限":110}}
+6. **随机项**：灵根/出身为"随机"时，set 角色.身份.灵根 或 角色.身份.出生 为具体内容
 
 ## 视情况设置
 - **NPC**：只为正文中出现、之后还会打交道的重要人物建档（0-3个，路人不建），写入 社交.关系.{NPC名}
-  - 完整 NPCData：出生(出身背景，不是年龄)/出生日期/先天六司/外貌描述(50字+)/性格特征(3个+)/天赋/记忆(2条+)/属性等；不输出"年龄"字段
+  - 完整 NPCData：出生(出身背景，不是年龄)/出生日期/外貌描述(50字+)/性格特征(3个+)/天赋(含效果)/记忆(2条+)/属性等；不输出"年龄"字段
   - 初始好感不宜过高（血亲除外），体现人情冷暖
 - **物品/功法**：正文中确实持有的才写入 角色.背包.物品.{物品ID}
 - **大道**：天赋/出身直接关联某条大道时，写入 角色.大道.大道列表.{道名}
@@ -112,7 +116,6 @@ export function buildCharacterSelectionsSummary(
     origin: Origin | string;
     spiritRoot: SpiritRoot | string;
     talents: Talent[];
-    attributes: Record<string, number>;
     difficultyPrompt?: string; // 难度提示词
   },
   worldContext?: {
@@ -122,16 +125,17 @@ export function buildCharacterSelectionsSummary(
     mapConfig?: WorldMapConfig;
   }
 ): string {
-  const { name, gender, race, age, world, talentTier, origin, spiritRoot, talents, attributes, difficultyPrompt } = userSelections;
+  const { name, gender, race, age, world, talentTier, origin, spiritRoot, talents, difficultyPrompt } = userSelections;
 
   const originIsObj = typeof origin === 'object' && origin !== null;
   const spiritRootIsObj = typeof spiritRoot === 'object' && spiritRoot !== null;
 
   const talentsList = talents.length > 0
-    ? talents.map(t => `- ${t.name}: ${t.description}`).join('\n')
+    ? talents.map(t => {
+        const effect = t.效果 ? `（判定影响：${t.效果.类型}｜${(t.效果.判定 || []).join('/')}）` : '';
+        return `- ${t.name}: ${t.description}${effect}`;
+      }).join('\n')
     : '无';
-
-  const attrList = Object.entries(attributes).map(([k, v]) => `${k}:${v}`).join(', ');
 
   const continents = worldContext?.availableContinents
     ?.map(c => `- ${c.name || c.名称}`)
@@ -163,9 +167,6 @@ ${spiritRootIsObj ? `${(spiritRoot as SpiritRoot).name} (${(spiritRoot as Spirit
 
 ## 天赋
 ${talentsList}
-
-## 先天六司
-${attrList}
 
 ---
 

@@ -80,20 +80,50 @@ export async function fetchRemotePromptConfig(): Promise<RemotePromptConfig | nu
   }
 }
 
+/** 旧版提示词的特征：判定数值 / 六司 / 天道点，这些概念已从代码中移除 */
+const DEPRECATED_PROMPT_PATTERN = /判定值|本回合判定|幸运点|先天六司|后天六司|天道点/;
+
+/** 判断一段提示词是否仍在讲已移除的旧机制 */
+export function isDeprecatedPromptText(text: string): boolean {
+  return DEPRECATED_PROMPT_PATTERN.test(text || '');
+}
+
+/**
+ * 判断某个 key 的提示词是否与当前代码不兼容：
+ * 1) 仍在讲判定值/六司/天道点；2) 关键结构缺失（判定标记、action_options 字段）。
+ */
+export function isPromptOutdated(key: string, text: string): boolean {
+  const content = text || '';
+  if (!content) return false;
+  if (DEPRECATED_PROMPT_PATTERN.test(content)) return true;
+  if (key === 'textFormatRules' && !content.includes('〔')) return true;
+  if ((key === 'splitGenerationStep2' || key === 'coreOutputRules') && !content.includes('action_options')) return true;
+  return false;
+}
+
+let deprecatedRemoteWarned = false;
+
 /**
  * 获取指定 key 的提示词内容（优先使用远程配置）
+ * 远程配置若是旧版（仍在讲判定值/六司），会自动让位给本地默认，避免提示词与代码逻辑冲突。
  * @param key 提示词 key
  * @param defaultValue 默认值
  * @returns 提示词内容
  */
 export function getPromptWithRemoteOverride(key: string, defaultValue: string): string {
-  // 优先使用远程配置
-  if (cachedRemoteConfig?.prompts[key]) {
-    const remotePrompt = cachedRemoteConfig.prompts[key];
-    if (remotePrompt.enabled !== false) {
-      return remotePrompt.content;
+  const remotePrompt = cachedRemoteConfig?.prompts[key];
+  if (remotePrompt) {
+    if (remotePrompt.enabled === false) return '';
+    const staleRemote = isPromptOutdated(key, remotePrompt.content);
+    const freshDefault = !isPromptOutdated(key, defaultValue);
+    if (staleRemote && freshDefault) {
+      if (!deprecatedRemoteWarned) {
+        deprecatedRemoteWarned = true;
+        console.error(`[提示词诊断] 远程配置的「${key}」仍是旧版（含判定值/六司等已移除概念），本次改用本地默认。请更新后端提示词配置。`);
+      }
+      return defaultValue;
     }
-    return '';
+    return remotePrompt.content;
   }
 
   // 回退到默认值

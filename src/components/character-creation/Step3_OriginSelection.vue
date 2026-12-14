@@ -33,7 +33,6 @@
                 <Dices :size="15" class="random-icon" />
                 <span class="cc-item-name">{{ $t('随机出身') }}</span>
               </span>
-              <span class="cc-item-meta">{{ $t('0 点') }}</span>
             </div>
           </div>
           <div class="cc-divider"></div>
@@ -42,11 +41,9 @@
             :key="origin.id"
             class="cc-item"
             role="button"
-            :tabindex="canSelect(origin) ? 0 : -1"
-            :aria-disabled="!canSelect(origin)"
+            tabindex="0"
             :class="{
               selected: store.characterPayload.origin_id === origin.id,
-              disabled: !canSelect(origin),
             }"
             @click="handleSelectOrigin(origin)"
             @keydown.enter.prevent="handleSelectOrigin(origin)"
@@ -55,7 +52,6 @@
           >
             <div class="cc-item-main">
               <span class="cc-item-name">{{ origin.name }}</span>
-              <span class="cc-item-meta">{{ origin.talent_cost }} {{ $t('点') }}</span>
             </div>
             <div v-if="origin.source === 'cloud' && store.isLocalCreation" class="cc-item-tools">
               <button type="button" class="cc-icon-btn" :title="$t('编辑此项')" @click.stop="openEditModal(origin)">
@@ -78,9 +74,6 @@
           <div class="cc-detail-rule"></div>
           <div class="cc-detail-body">
             <p>{{ activeDescription }}</p>
-          </div>
-          <div class="cc-stat-row">
-            <span class="cc-stat">{{ $t('消耗天道点') }} <strong>{{ activeCost }}</strong></span>
           </div>
         </div>
         <div v-else class="cc-placeholder">{{ $t('请选择一处出身，或听天由命。') }}</div>
@@ -173,58 +166,12 @@ const filteredOrigins = computed(() => {
   }
 });
 
-// 先天属性选项 - 出身影响的是先天属性
-const _attributeOptions = [
-  { value: 'root_bone', label: '先天根骨' },
-  { value: 'spirit', label: '先天灵性' },
-  { value: 'comprehension', label: '先天悟性' },
-  { value: 'luck', label: '先天气运' },
-  { value: 'charm', label: '先天魅力' },
-  { value: 'temperament', label: '先天心性' }
-] as const
-
-// 调整数值选项
-const _modifierOptions = [
-  { value: '-3', label: '-3' },
-  { value: '-2', label: '-2' },
-  { value: '-1', label: '-1' },
-  { value: '0', label: '0' },
-  { value: '1', label: '+1' },
-  { value: '2', label: '+2' },
-  { value: '3', label: '+3' },
-  { value: '4', label: '+4' },
-  { value: '5', label: '+5' }
-] as const
-
-
 // 自定义出身字段 - 重新设计为背景设定
 // 根据 types/index.ts 中的 Origin 接口定义字段
 const customOriginFields: ModalField[] = [
   { key: 'name', label: '出身名称', type: 'text', placeholder: '例如：山野遗孤' },
   { key: 'description', label: '出身描述', type: 'textarea', placeholder: '描述此出身的背景故事和成长经历...' },
-  { key: 'talent_cost', label: '天道点消耗', type: 'number', placeholder: '选择此出身需要消耗的天道点，可为负数表示奖励' },
   { key: 'rarity', label: '稀有度', type: 'number', placeholder: '1-10，数值越高越稀有' },
-  {
-    key: 'attribute_modifiers',
-    label: '属性修正',
-    type: 'dynamic-list',
-    columns: [
-      {
-        key: 'attribute',
-        placeholder: '属性名称',
-        type: 'select',
-        options: [
-          { value: '根骨', label: '根骨' },
-          { value: '灵性', label: '灵性' },
-          { value: '悟性', label: '悟性' },
-          { value: '气运', label: '气运' },
-          { value: '魅力', label: '魅力' },
-          { value: '心性', label: '心性' }
-        ]
-      },
-      { key: 'value', placeholder: '修正值（可为负数）', type: 'text' }
-    ]
-  },
   {
     key: 'background_effects',
     label: '背景效果',
@@ -240,9 +187,7 @@ const customOriginFields: ModalField[] = [
 type CustomOriginData = {
   name: string;
   description: string;
-  talent_cost: string | number;
   rarity: string | number;
-  attribute_modifiers: Array<{ attribute: string; value: string }>;
   background_effects: Array<{ type: string; description: string }>;
 };
 
@@ -254,11 +199,6 @@ function validateCustomOrigin(data: Partial<CustomOriginData>) {
     if (!data.description?.trim()) errors.description = '出身描述不可为空';
 
     // 数值字段验证
-    const talentCost = Number(data.talent_cost);
-    if (data.talent_cost !== undefined && data.talent_cost !== '' && isNaN(talentCost)) {
-      errors.talent_cost = '天道点消耗必须是数字';
-    }
-
     const rarity = Number(data.rarity);
     if (data.rarity !== undefined && data.rarity !== '' && (isNaN(rarity) || rarity < 1 || rarity > 10)) {
       errors.rarity = '稀有度必须在1-10之间';
@@ -271,16 +211,6 @@ function validateCustomOrigin(data: Partial<CustomOriginData>) {
 }
 
 async function handleCustomSubmit(data: CustomOriginData) {
-  // 处理属性修正：将数组转换为对象格式
-  const attributeModifiers: Record<string, number> = {};
-  if (Array.isArray(data.attribute_modifiers)) {
-    data.attribute_modifiers.forEach(mod => {
-      if (mod.attribute && mod.value) {
-        attributeModifiers[mod.attribute] = Number(mod.value) || 0;
-      }
-    });
-  }
-
   // 处理背景效果
   const backgroundEffects = Array.isArray(data.background_effects)
     ? data.background_effects.filter(effect => effect.type && effect.description)
@@ -291,8 +221,6 @@ async function handleCustomSubmit(data: CustomOriginData) {
     id: Date.now(),
     name: data.name,
     description: data.description,
-    talent_cost: Number(data.talent_cost) || 0,
-    attribute_modifiers: attributeModifiers,
     background_effects: backgroundEffects,
     rarity: Number(data.rarity) || 1,
     source: 'local' as const,
@@ -351,30 +279,11 @@ async function handleAIPromptSubmit(userPrompt: string) {
       return;
     }
 
-    // 解析天道点消耗（支持多种字段名）
-    let talentCost = parsedOrigin.talent_cost || parsedOrigin.天道点消耗 || parsedOrigin.消耗天道点;
-
-    // 如果AI没有提供天道点，给予警告并设置默认值
-    if (talentCost === undefined || talentCost === null) {
-      console.warn('【AI推演-出身】AI未返回天道点消耗字段，使用默认值3');
-      toast.warning('AI未设置天道点消耗，已自动设为3点', { id: toastId, duration: 2000 });
-      talentCost = 3; // 默认消耗3点，较为合理
-    } else {
-      // 确保是数字类型
-      talentCost = Number(talentCost);
-      if (isNaN(talentCost)) {
-        console.warn('【AI推演-出身】天道点消耗不是有效数字，使用默认值3');
-        talentCost = 3;
-      }
-    }
-
     // 创建出身对象
     const newOrigin: Origin = {
       id: Date.now(),
       name: parsedOrigin.name || parsedOrigin.名称 || '未命名出身',
       description: parsedOrigin.description || parsedOrigin.描述 || parsedOrigin.说明 || '',
-      talent_cost: talentCost,
-      attribute_modifiers: parsedOrigin.attribute_modifiers || parsedOrigin.属性修正 || {},
       background_effects: parsedOrigin.background_effects || parsedOrigin.背景效果 || [],
       rarity: parsedOrigin.rarity || parsedOrigin.稀有度 || 1,
       source: 'local'
@@ -391,16 +300,6 @@ async function handleAIPromptSubmit(userPrompt: string) {
     console.error('【AI推演-出身】失败:', e);
     toast.error(`AI推演失败: ${e.message}`, { id: toastId });
   }
-}
-
-const canSelect = (origin: Origin): boolean => {
-  // If it's already selected, we can always deselect it
-  if (store.characterPayload.origin_id === origin.id) {
-    return true;
-  }
-  const currentCost = store.selectedOrigin?.talent_cost ?? 0;
-  const availablePoints = store.remainingTalentPoints + currentCost;
-  return availablePoints >= origin.talent_cost;
 }
 
 // 编辑功能
@@ -422,16 +321,6 @@ async function handleDeleteOrigin(id: number) {
 async function handleEditSubmit(data: CustomOriginData) {
   if (!editingOrigin.value) return;
 
-  // 处理属性修正
-  const attributeModifiers: Record<string, number> = {};
-  if (Array.isArray(data.attribute_modifiers)) {
-    data.attribute_modifiers.forEach(mod => {
-      if (mod.attribute && mod.value) {
-        attributeModifiers[mod.attribute] = Number(mod.value) || 0;
-      }
-    });
-  }
-
   // 处理背景效果
   const backgroundEffects = Array.isArray(data.background_effects)
     ? data.background_effects.filter(effect => effect.type && effect.description)
@@ -441,9 +330,7 @@ async function handleEditSubmit(data: CustomOriginData) {
   const updateData: Partial<Origin> = {
     name: data.name,
     description: data.description,
-    talent_cost: Number(data.talent_cost) || 0,
     rarity: Number(data.rarity) || 1,
-    attribute_modifiers: attributeModifiers,
     background_effects: backgroundEffects
   };
 
@@ -466,29 +353,15 @@ async function handleEditSubmit(data: CustomOriginData) {
 const editInitialData = computed(() => {
   if (!editingOrigin.value) return {};
 
-  // 转换属性修正对象为数组格式
-  const attributeModifiers = editingOrigin.value.attribute_modifiers
-    ? Object.entries(editingOrigin.value.attribute_modifiers).map(([attribute, value]) => ({
-        attribute,
-        value: String(value)
-      }))
-    : [];
-
   return {
     name: editingOrigin.value.name,
     description: editingOrigin.value.description,
-    talent_cost: editingOrigin.value.talent_cost.toString(),
     rarity: editingOrigin.value.rarity.toString(),
-    attribute_modifiers: attributeModifiers,
     background_effects: editingOrigin.value.background_effects || []
   };
 });
 
 function handleSelectOrigin(origin: Origin) {
-  if (!canSelect(origin)) {
-    toast.warning('天道点不足，无法选择此出身。')
-    return
-  }
   // Toggle selection
   const newOriginId = store.characterPayload.origin_id === origin.id ? null : origin.id;
   store.selectOrigin(newOriginId);
@@ -500,23 +373,12 @@ function handleSelectRandom() {
 
 const isRandomSelected = computed(() => store.characterPayload.origin_id === null);
 
-const _selectedDisplayName = computed(() => {
- if (isRandomSelected.value) return '随机出身'
- return store.selectedOrigin?.name || ''
-});
+const RANDOM_ORIGIN_DESCRIPTION =
+  '天道无常，造化弄人。选择此项，你的出身将完全随机生成。是生于帝王之家，或为山野遗孤，皆在天道一念之间。';
 
-const _selectedDescription = computed(() => {
- if (isRandomSelected.value)
-   return '天道无常，造化弄人。选择此项，你的出身将完全随机生成。是生于帝王之家，或为山野遗孤，皆在天道一念之间。'
- return store.selectedOrigin?.description || '身世如谜，过往一片空白。'
-});
+const UNKNOWN_ORIGIN_DESCRIPTION = '身世如谜，过往一片空白。';
 
-const _selectedCost = computed(() => {
- if (isRandomSelected.value) return 0
- return store.selectedOrigin?.talent_cost || 0
-});
-
-// New computed properties for hover display
+// 详情区：未选具体出身时展示随机出身的描述，悬停时预览
 const activeDisplayName = computed(() => {
  if (activeOrigin.value === 'random') return '随机出身'
  if (activeOrigin.value && typeof activeOrigin.value === 'object') return activeOrigin.value.name
@@ -524,16 +386,9 @@ const activeDisplayName = computed(() => {
 });
 
 const activeDescription = computed(() => {
- if (activeOrigin.value === 'random')
-   return '天道无常，造化弄人。选择此项，你的出身将完全随机生成。是生于帝王之家，或为山野遗孤，皆在天道一念之间。'
- if (activeOrigin.value && typeof activeOrigin.value === 'object') return activeOrigin.value.description || '身世如谜，过往一片空白。'
- return '身世如谜，过往一片空白。'
-});
-
-const activeCost = computed(() => {
- if (activeOrigin.value === 'random') return 0
- if (activeOrigin.value && typeof activeOrigin.value === 'object') return activeOrigin.value.talent_cost || 0
- return 0
+ if (activeOrigin.value === 'random') return RANDOM_ORIGIN_DESCRIPTION
+ if (activeOrigin.value && typeof activeOrigin.value === 'object') return activeOrigin.value.description || UNKNOWN_ORIGIN_DESCRIPTION
+ return UNKNOWN_ORIGIN_DESCRIPTION
 });
 
 // fetchData 和 defineExpose 不再需要

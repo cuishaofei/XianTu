@@ -357,17 +357,9 @@ function validateValueType(key: string, value: unknown, action: string): string[
   const errors: string[] = [];
 
   try {
-    const houTianFields = ['根骨', '灵性', '悟性', '气运', '魅力', '心性'];
-
     if (action === 'add') {
       if (isLikelyNumericPath(key) && typeof value !== 'number') {
         errors.push(`${key} 使用 add 时 value 必须是数字，当前类型: ${typeof value}`);
-      }
-
-      if (key.startsWith('角色.身份.后天六司.') && houTianFields.some((f) => key.endsWith(`.${f}`))) {
-        if (typeof value !== 'number') {
-          errors.push(`${key} 使用 add 时 value 必须是数字，当前类型: ${typeof value}`);
-        }
       }
     }
 

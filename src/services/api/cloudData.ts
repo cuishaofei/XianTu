@@ -70,12 +70,11 @@ export async function fetchTalents(): Promise<Talent[]> {
       id: talent.id ?? 0,
       name: talent.name ?? '',
       description: talent.description,
-      talent_cost: talent.talent_cost ?? 0,
       rarity: talent.rarity ?? 0,
       tier_id: talent.tier_id ?? talent.tier?.id ?? null,
       tier: talent.tier as Talent['tier'],
       source: talent.source,
-      effects: talent.effects,
+      效果: talent.效果,
     }));
 
     return convertedTalents;

@@ -444,18 +444,6 @@
               </dl>
             </section>
 
-            <section class="detail-section">
-              <h4 class="cc-section-title">{{ $t('先天六司') }}</h4>
-              <div class="attributes-display">
-                <HexagonChart
-                  v-if="detailsCharacter.角色.先天六司"
-                  :stats="convertToStats(detailsCharacter.角色.先天六司)"
-                  :size="160"
-                  :maxValue="10"
-                />
-              </div>
-            </section>
-
             <section class="detail-section wide">
               <h4 class="cc-section-title">{{ $t('天赋神通') }}</h4>
               <div v-if="detailsCharacter.角色.天赋?.length" class="talent-items">
@@ -481,7 +469,6 @@
 import { computed, ref, nextTick, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCharacterStore } from '@/stores/characterStore';
-import HexagonChart from '@/components/common/HexagonChart.vue';
 import VideoBackground from '@/components/common/VideoBackground.vue';
 import {
   ArrowLeft, Upload, History, Clock, Wrench, Sparkles, Users, ScrollText, Download, Trash2,
@@ -916,18 +903,6 @@ const formatTime = (timeStr: string | null): string => {
     hour: '2-digit',
     minute: '2-digit'
   });
-};
-
-// 转换先天六司
-const convertToStats = (innateAttrs: Record<string, number>) => {
-  return {
-    root_bone: innateAttrs['根骨'] || 0,
-    spirituality: innateAttrs['灵性'] || 0,
-    comprehension: innateAttrs['悟性'] || 0,
-    fortune: innateAttrs['气运'] || 0,
-    charm: innateAttrs['魅力'] || 0,
-    temperament: innateAttrs['心性'] || 0
-  };
 };
 
 // 获取天赋名称（兼容字符串和对象格式）

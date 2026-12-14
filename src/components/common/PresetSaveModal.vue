@@ -91,14 +91,6 @@ const props = defineProps<{
     origin: Origin | null;
     spiritRoot: SpiritRoot | null;
     talents: Talent[];
-    baseAttributes: {
-      root_bone: number;
-      spirituality: number;
-      comprehension: number;
-      fortune: number;
-      charm: number;
-      temperament: number;
-    };
   };
 }>();
 

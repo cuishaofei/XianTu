@@ -42,17 +42,16 @@ export const IMPROVED_WORLD_GENERATION_PROMPT = `${BASE_INSTRUCTION}
 // 2. 天资等级
 export const IMPROVED_TALENT_TIER_PROMPT = `${BASE_INSTRUCTION}
 
-【任务】生成天资等级（决定角色创建时可用的天道点总数）
+【任务】生成天资等级（纯叙事标签，代表出身资质，不再提供可分配点数）
 
 【字段】
 - name (字符串): 天资名称，2-6字
 - description (字符串): 50-150字
-- total_points (数字): 天道点总数，10-50；越稀有点数越高
 - rarity (数字): 稀有度，1-10，数值越高越稀有
 - color (字符串): 十六进制颜色，如 "#8B5CF6"，稀有度越高颜色越醒目
 
 【示例结构】
-{"name":"…","description":"…","total_points":20,"rarity":3,"color":"#4F9DDE"}
+{"name":"…","description":"…","rarity":3,"color":"#4F9DDE"}
 `;
 
 // 3. 出身背景
@@ -63,18 +62,14 @@ export const IMPROVED_ORIGIN_PROMPT = `${BASE_INSTRUCTION}
 【字段】
 - name (字符串): 出身名称，4-6字
 - description (字符串): 100-300字的背景故事
-- talent_cost (数字): 消耗天道点，0-10 的整数（出身越优越越贵）
 - rarity (数字): 稀有度，1-10 的整数
-- attribute_modifiers (对象): 先天六司修正，键只能是 根骨/灵性/悟性/气运/魅力/心性，值为整数，总和不超过 5，可有负值体现代价
-- background_effects (数组): 1-2 个背景效果，每个为 {"type":"效果类别","description":"效果说明"}
+- background_effects (数组): 1-2 个背景效果，每个为 {"type":"效果类别","description":"效果说明"}；只写处境与因果，不写数值加成
 
 【输出示例】
 {
   "name": "山野遗孤",
   "description": "自幼流落山野，与野兽为伴，练就了一身野性与求生本能……",
-  "talent_cost": 2,
   "rarity": 3,
-  "attribute_modifiers": {"根骨": 2, "灵性": -1, "悟性": 0, "气运": 1, "魅力": -1, "心性": 1},
   "background_effects": [
     {"type": "野性直觉", "description": "在山林荒野中感知更敏锐"},
     {"type": "兽语通晓", "description": "能与低阶灵兽粗浅沟通"}
@@ -94,7 +89,6 @@ export const IMPROVED_SPIRIT_ROOT_PROMPT = `${BASE_INSTRUCTION}
 - cultivation_speed (字符串): 修炼速度描述，格式"数字x"，与 base_multiplier 一致
 - base_multiplier (数字): 修炼倍率，参考 凡品1.0｜下品1.1｜中品1.3｜上品1.6｜极品2.0｜仙品2.4｜神品2.8
 - special_effects (数组): 1-3 个特殊效果（字符串）
-- talent_cost (数字): 消耗天道点，参考 凡品0｜下品3｜中品6｜上品10｜极品15｜仙品20｜神品25
 - rarity (数字): 稀有度，1-10 的整数
 
 【输出示例】
@@ -105,7 +99,6 @@ export const IMPROVED_SPIRIT_ROOT_PROMPT = `${BASE_INSTRUCTION}
   "cultivation_speed": "1.6x",
   "base_multiplier": 1.6,
   "special_effects": ["雷法威力提升", "对雷属性伤害有抗性"],
-  "talent_cost": 10,
   "rarity": 6
 }
 `;
@@ -118,11 +111,11 @@ export const IMPROVED_TALENT_PROMPT = `${BASE_INSTRUCTION}
 【字段】
 - name (字符串): 天赋名称，4-6字
 - description (字符串): 30-100字，写清效果与适用场景
-- talent_cost (数字): 消耗天道点，1-10 的整数，效果越强越贵
 - rarity (数字): 稀有度，1-10 的整数
+- 效果 (对象,可选): {"类型":"升档|降档|免判|禁止","判定":["战斗|修炼|突破|炼制|探索|社交|逃跑|感知"]}；只影响判定档位，不写数值
 
 【输出示例】
-{"name":"过目不忘","description":"天生记忆超群，功法、阵图看过一遍便能记住，参悟典籍更快","talent_cost":3,"rarity":4}
+{"name":"过目不忘","description":"天生记忆超群，功法、阵图看过一遍便能记住，参悟典籍更快","rarity":4,"效果":{"类型":"升档","判定":["修炼","炼制"]}}
 `;
 
 // 6. 功法

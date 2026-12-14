@@ -14,7 +14,6 @@ export function buildHehuanSaintess(sectName: string, gameTime: GameTime | null 
     境界: { 名称: "金丹", 阶段: "圆满", 当前进度: 0, 下一级所需: 100, 突破描述: "阴阳调和，丹破婴生" },
     灵根: { name: "天阴灵根", tier: "天品" } as any,
     天赋: [{ name: "合欢圣体", description: "天生媚骨，极适合双修，采补效果翻倍" }] as any,
-    先天六司: { 根骨: 8, 灵性: 9, 悟性: 8, 气运: 7, 魅力: 10, 心性: 5 },
     属性: {
       气血: { 当前: 5000, 上限: 5000 },
       灵气: { 当前: 8000, 上限: 8000 },

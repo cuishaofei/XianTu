@@ -67,34 +67,6 @@
           <CharacterVisualPanel :name="sheet.name.value" />
         </details>
 
-        <!-- 六司 -->
-        <section class="sec">
-          <header class="gm-sec-head">
-            <span class="gm-sec-seal">司</span>
-            <h3>六司</h3>
-            <span class="aside">最终 = 先天 + 后天（装备、天赋、功法）</span>
-          </header>
-          <div class="six">
-            <RadarChart class="six-radar" :items="radarItems" :size="230" />
-            <table class="six-table">
-              <thead>
-                <tr><th>属性</th><th>最终</th><th>先天</th><th>后天</th><th class="col-desc">评语</th></tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in sheet.sixSi.value" :key="row.key">
-                  <th scope="row">{{ row.key }}</th>
-                  <td class="num final">{{ row.final }}</td>
-                  <td class="num">{{ row.innate }}</td>
-                  <td class="num" :class="{ plus: row.acquired > 0, minus: row.acquired < 0 }">
-                    {{ row.acquired > 0 ? '+' : '' }}{{ row.acquired }}
-                  </td>
-                  <td class="col-desc">{{ row.desc }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
         <!-- 灵根 -->
         <section class="sec">
           <header class="gm-sec-head">
@@ -131,6 +103,24 @@
             </li>
           </ul>
           <p v-else class="gm-muted">未身负天赋。</p>
+        </section>
+
+        <!-- 大道 -->
+        <section class="sec">
+          <header class="gm-sec-head">
+            <span class="gm-sec-seal">道</span>
+            <h3>大道</h3>
+            <span class="aside">{{ sheet.daos.value.length ? `${sheet.daos.value.length} 条` : '' }}</span>
+          </header>
+          <ul v-if="sheet.daos.value.length" class="talents">
+            <li v-for="dao in sheet.daos.value" :key="dao.name">
+              <div class="talent">
+                <b>{{ dao.name }}</b>
+                <span>{{ dao.stage || '初窥门径' }}</span>
+              </div>
+            </li>
+          </ul>
+          <p v-else class="gm-muted">尚未悟道。</p>
         </section>
 
         <!-- 状态效果 -->
@@ -189,7 +179,6 @@ import StatusDetailCard from '@/components/dashboard/components/StatusDetailCard
 import EmptyState from '@/components/game/EmptyState.vue';
 import VitalRow from '@/components/game/VitalRow.vue';
 import SealBadge from '@/components/game/SealBadge.vue';
-import RadarChart from '@/components/game/RadarChart.vue';
 import ProgressRing from '@/components/game/ProgressRing.vue';
 import BodyProfile from '@/components/game/BodyProfile.vue';
 import CharacterVisualPanel from '@/components/game/CharacterVisualPanel.vue';
@@ -201,7 +190,6 @@ const characterStore = useCharacterStore();
 const game = useGameStateStore();
 const uiStore = useUIStore();
 
-const radarItems = computed(() => sheet.sixSi.value.map((r) => ({ label: r.key, value: r.final })));
 
 const inTavern = ref(false);
 const showProfiles = computed(() => inTavern.value || characterStore.activeCharacterProfile?.模式 === '单机');
@@ -487,65 +475,6 @@ const showEffect = (effect: any) => {
   padding: 0.25rem 0.5rem 2rem 0;
 }
 
-.six {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  align-items: center;
-  gap: 1.5rem;
-}
-
-.six-radar {
-  justify-self: center;
-}
-
-.six-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-
-.six-table th,
-.six-table td {
-  padding: 0.5rem 0.6rem;
-  border-bottom: 1px solid var(--gm-line);
-  text-align: left;
-}
-
-.six-table thead th {
-  font-size: 13px;
-  font-weight: 400;
-  letter-spacing: 0.2em;
-  color: var(--cc-text-3);
-}
-
-.six-table tbody th {
-  font-weight: 500;
-  letter-spacing: 0.2em;
-}
-
-.six-table .num {
-  font-variant-numeric: tabular-nums;
-  color: var(--cc-text-2);
-}
-
-.six-table .final {
-  font-size: 18px;
-  color: var(--cc-gold);
-}
-
-.six-table .plus {
-  color: var(--cc-success);
-}
-
-.six-table .minus {
-  color: var(--cc-danger);
-}
-
-.six-table .col-desc {
-  font-size: 13px;
-  color: var(--cc-text-2);
-}
-
 .root {
   display: flex;
   flex-wrap: wrap;
@@ -696,14 +625,6 @@ const showEffect = (effect: any) => {
   .char-page {
     grid-template-columns: 290px minmax(0, 1fr);
     gap: 1.25rem;
-  }
-
-  .six {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .six-table .col-desc {
-    display: none;
   }
 }
 

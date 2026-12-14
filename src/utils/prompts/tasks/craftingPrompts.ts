@@ -56,8 +56,6 @@ export interface CraftingSimulationInput {
   resources?: CraftingResourcePlan;
   materials: CraftingMaterialSnapshot[];
   characterSnapshot?: {
-    先天六司?: Record<string, number>;
-    后天六司?: Record<string, number>;
     大道摘要?: string[];
     境界?: string;
   };

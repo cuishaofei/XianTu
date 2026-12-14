@@ -58,7 +58,6 @@
                 <Dices :size="15" class="random-icon" />
                 <span class="cc-item-name">{{ $t('随机灵根') }}</span>
               </span>
-              <span class="cc-item-meta">{{ $t('0 点') }}</span>
             </div>
           </div>
           <div class="cc-divider"></div>
@@ -67,11 +66,8 @@
             :key="root.id"
             class="cc-item"
             role="button"
-            :tabindex="canSelect(root) ? 0 : -1"
-            :aria-disabled="!canSelect(root)"
             :class="{
               selected: store.characterPayload.spirit_root_id === root.id,
-              disabled: !canSelect(root),
             }"
             @click="handleSelectSpiritRoot(root)"
             @keydown.enter.prevent="handleSelectSpiritRoot(root)"
@@ -89,7 +85,6 @@
                   {{ getSpiritRootTier(root) }}
                 </span>
               </span>
-              <span class="cc-item-meta">{{ root.talent_cost }} {{ $t('点') }}</span>
             </div>
             <div v-if="root.source === 'cloud' && store.isLocalCreation" class="cc-item-tools">
               <button type="button" class="cc-icon-btn" :title="$t('编辑此项')" @click.stop="openEditModal(root)">
@@ -138,7 +133,7 @@
                 @click="customSpirit.tier = tier.key"
               >
                 <span class="grade-name">{{ tier.name }}</span>
-                <span class="grade-meta">{{ tier.multiplier }}x · {{ tier.cost }}{{ $t('点') }}</span>
+                <span class="grade-meta">{{ tier.multiplier }}x</span>
               </button>
             </div>
           </section>
@@ -156,7 +151,6 @@
             </div>
             <div class="preview-stats">
               <span>{{ $t('修炼倍率:') }} <strong>{{ getCustomSpiritMultiplier() }}x</strong></span>
-              <span>{{ $t('消耗点数:') }} <strong>{{ getCustomSpiritCost() }}{{ $t('点') }}</strong></span>
             </div>
             <button
               type="button"
@@ -186,7 +180,6 @@
           </div>
           <div class="cc-stat-row">
             <span class="cc-stat">{{ $t('修炼倍率') }} <strong>{{ getActiveMultiplier() }}x</strong></span>
-            <span class="cc-stat">{{ $t('消耗天道点') }} <strong>{{ getActiveCost() }}</strong></span>
           </div>
         </div>
         <div v-else class="cc-placeholder">{{ $t('请选择一种灵根，或听天由命。') }}</div>
@@ -288,14 +281,14 @@ const spiritRootTypes = [
 
 // 灵根品级配置 - 完整的修仙品级体系
 const spiritRootTiers = [
-  { key: 'common', name: '凡品', multiplier: 1.0, cost: 0, desc: '平平无奇的普通灵根' },
-  { key: 'low', name: '下品', multiplier: 1.1, cost: 3, desc: '略有天赋，勉强可用' },
-  { key: 'middle', name: '中品', multiplier: 1.3, cost: 6, desc: '资质尚可，小有成就' },
-  { key: 'high', name: '上品', multiplier: 1.6, cost: 10, desc: '天赋卓越，前途无量' },
-  { key: 'supreme', name: '极品', multiplier: 2.0, cost: 15, desc: '万中无一，天之骄子' },
-  { key: 'heaven', name: '仙品', multiplier: 2.4, cost: 20, desc: '天降异象，举世罕见' },
-  { key: 'divine', name: '神品', multiplier: 2.8, cost: 25, desc: '神鬼莫测，逆天改命' },
-  { key: 'special', name: '特殊', multiplier: 0, cost: 0, desc: '特殊体质，另有奥妙' }
+  { key: 'common', name: '凡品', multiplier: 1.0, desc: '平平无奇的普通灵根' },
+  { key: 'low', name: '下品', multiplier: 1.1, desc: '略有天赋，勉强可用' },
+  { key: 'middle', name: '中品', multiplier: 1.3, desc: '资质尚可，小有成就' },
+  { key: 'high', name: '上品', multiplier: 1.6, desc: '天赋卓越，前途无量' },
+  { key: 'supreme', name: '极品', multiplier: 2.0, desc: '万中无一，天之骄子' },
+  { key: 'heaven', name: '仙品', multiplier: 2.4, desc: '天降异象，举世罕见' },
+  { key: 'divine', name: '神品', multiplier: 2.8, desc: '神鬼莫测，逆天改命' },
+  { key: 'special', name: '特殊', multiplier: 0, desc: '特殊体质，另有奥妙' }
 ]
 
 const filteredSpiritRoots = computed(() => {
@@ -318,7 +311,6 @@ const advancedCustomFields: readonly ModalField[] = [
   { key: 'description', label: '灵根描述', type: 'textarea', placeholder: '描述这个灵根的特性和背景故事...' },
   { key: 'cultivation_speed', label: '修炼速度', type: 'text', placeholder: '例如：极快、快速、普通、缓慢' },
   { key: 'base_multiplier', label: '修炼倍率', type: 'number', placeholder: '例如：1.5' },
-  { key: 'talent_cost', label: '消耗天道点', type: 'number', placeholder: '例如：10' },
   { key: 'rarity', label: '稀有度', type: 'number', placeholder: '1-10，数值越高越稀有' },
   {
     key: 'special_effects',
@@ -340,7 +332,6 @@ type CustomSpiritRootData = {
   description: string;
   cultivation_speed: string;
   base_multiplier: string | number;
-  talent_cost: string | number;
   rarity: string | number;
   special_effects: { effect: string }[];
 };
@@ -357,11 +348,6 @@ function validateCustomSpiritRoot(data: Partial<CustomSpiritRootData>) {
     const baseMultiplier = Number(data.base_multiplier);
     if (data.base_multiplier !== undefined && data.base_multiplier !== '' && isNaN(baseMultiplier)) {
       errors.base_multiplier = '修炼倍率必须为数字';
-    }
-
-    const talentCost = Number(data.talent_cost);
-    if (data.talent_cost !== undefined && data.talent_cost !== '' && isNaN(talentCost)) {
-      errors.talent_cost = '消耗点数必须为数字';
     }
 
     const rarity = Number(data.rarity);
@@ -392,7 +378,6 @@ async function handleCustomSubmit(data: CustomSpiritRootData) {
     cultivation_speed: data.cultivation_speed || '普通',
     special_effects: specialEffects,
     base_multiplier: Number(data.base_multiplier) || 1.0,
-    talent_cost: Number(data.talent_cost) || 0,
     rarity: Number(data.rarity) || 1,
     source: 'cloud' as const // 自定义的都算作cloud
   }
@@ -424,26 +409,7 @@ const activeDescription = computed(() => {
  return '灵根信息不明。'
 });
 
-const activeCost = computed(() => {
- if (activeSpiritRoot.value === 'random') return 0
- if (activeSpiritRoot.value && typeof activeSpiritRoot.value === 'object') return activeSpiritRoot.value.talent_cost || 0
- return 0
-});
-
-const canSelect = (root: SpiritRoot): boolean => {
-  if (store.characterPayload.spirit_root_id === root.id) {
-    return true;
-  }
-  const currentCost = store.selectedSpiritRoot?.talent_cost ?? 0;
-  const availablePoints = store.remainingTalentPoints + currentCost;
-  return availablePoints >= root.talent_cost;
-}
-
 function handleSelectSpiritRoot(root: SpiritRoot) {
-  if (!canSelect(root)) {
-    toast.warning('天道点不足，无法选择此灵根。')
-    return
-  }
   const newRootId = store.characterPayload.spirit_root_id === root.id ? null : root.id;
   store.selectSpiritRoot(newRootId);
 }
@@ -497,7 +463,6 @@ async function handleAIPromptSubmit(userPrompt: string) {
       tier: String(parsedRoot.tier || parsedRoot['品级'] || parsedRoot['等级'] || ''),
       description: String(parsedRoot.description || parsedRoot['描述'] || parsedRoot['说明'] || ''),
       base_multiplier: Number(parsedRoot.base_multiplier || parsedRoot['修炼倍率']) || 1.0,
-      talent_cost: Number(parsedRoot.talent_cost || parsedRoot['天道点消耗'] || parsedRoot['点数消耗']) || 5,
       rarity: Number(parsedRoot.rarity || parsedRoot['稀有度']) || 3,
       source: 'local'
     };
@@ -540,12 +505,6 @@ function getCustomSpiritMultiplier(): number {
   return tierInfo ? tierInfo.multiplier : 1.0;
 }
 
-function getCustomSpiritCost(): number {
-  if (customSpirit.tier === 'none') return 0;
-  const tierInfo = spiritRootTiers.find(t => t.key === customSpirit.tier);
-  return tierInfo ? tierInfo.cost : 0;
-}
-
 function getSpiritTierName(tierKey: string): string {
   const tierInfo = spiritRootTiers.find(t => t.key === tierKey);
   return tierInfo ? tierInfo.name : '';
@@ -574,7 +533,6 @@ function confirmCustomSpirit() {
     name: `${typeInfo.name}灵根`,
     description: `${tierInfo.desc}的${typeInfo.desc}`,
     base_multiplier: tierInfo.multiplier,
-    talent_cost: tierInfo.cost,
     tier: tierInfo.name,
     source: 'cloud' as const
   };
@@ -617,13 +575,6 @@ function getActiveMultiplier(): string {
   if (activeSpiritRoot.value === 'random') return '随机'
   if (activeSpiritRoot.value && typeof activeSpiritRoot.value === 'object') return (activeSpiritRoot.value.base_multiplier || 1.0).toString()
   return '1.0'
-}
-
-function getActiveCost(): string {
-  if (selectionMode.value === 'custom' && customSpirit.type !== 'none') {
-    return getCustomSpiritCost().toString();
-  }
-  return activeCost.value.toString();
 }
 
 // 高级自定义相关
@@ -669,7 +620,6 @@ async function handleEditSubmit(data: CustomSpiritRootData) {
     cultivation_speed: `${data.base_multiplier}x`,
     special_effects: specialEffects,
     base_multiplier: parseFloat(String(data.base_multiplier)) || 1.0,
-    talent_cost: parseInt(String(data.talent_cost), 10) || 0
   };
 
   try {
@@ -696,7 +646,6 @@ const editInitialData = computed(() => {
     tier: spiritRootTiers.find(t => t.name === editingSpiritRoot.value!.tier)?.key || 'common',
     description: editingSpiritRoot.value.description,
     base_multiplier: editingSpiritRoot.value.base_multiplier?.toString() || '1.0',
-    talent_cost: editingSpiritRoot.value.talent_cost.toString(),
     special_effects: editingSpiritRoot.value.special_effects?.map(effect => ({ effect })) || []
   };
 });

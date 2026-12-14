@@ -36,7 +36,6 @@
                 <span class="tier-gem" aria-hidden="true"></span>
                 <span class="cc-item-name tier-name">{{ tier.name }}</span>
               </span>
-              <span class="cc-item-meta">{{ tier.total_points }} {{ $t('点') }}</span>
             </div>
             <div v-if="tier.source === 'cloud' && store.isLocalCreation" class="cc-item-tools">
               <button type="button" class="cc-icon-btn" :title="$t('编辑此项')" @click.stop="openEditModal(tier)">
@@ -63,9 +62,6 @@
           <div class="cc-detail-rule"></div>
           <div class="cc-detail-body">
             <p>{{ activeTier.description }}</p>
-          </div>
-          <div class="cc-stat-row">
-            <span class="cc-stat">{{ $t('天道点') }} <strong>{{ activeTier.total_points }}</strong></span>
           </div>
         </div>
         <div v-else class="cc-placeholder">{{ $t('请选择你的天资等级，这将决定你的起点。') }}</div>
@@ -116,7 +112,6 @@ import { parseJsonFromText } from '@/utils/jsonExtract'
 interface CustomTierData {
   name: string
   description: string
-  total_points: string
   rarity: string
   color: string
 }
@@ -145,7 +140,7 @@ const filteredTalentTiers = computed(() => {
       tier.source === 'local' || tier.source === 'cloud'
     );
     console.log("【天资选择】单机模式可用天资列表:", availableTiers);
-    return availableTiers.sort((a, b) => a.total_points - b.total_points);
+    return availableTiers.sort((a, b) => a.rarity - b.rarity);
   } else {
     // 联机模式显示所有数据，包括本地数据作为后备
     const availableTiers = allTiers.length > 0 ? allTiers : [];
@@ -156,7 +151,7 @@ const filteredTalentTiers = computed(() => {
       console.warn("【天资选择】警告：联机模式下没有找到任何天资数据！");
     }
     
-    return availableTiers.sort((a, b) => a.total_points - b.total_points);
+    return availableTiers.sort((a, b) => a.rarity - b.rarity);
   }
 });
 
@@ -164,7 +159,6 @@ const filteredTalentTiers = computed(() => {
 const customTierFields = [
   { key: 'name', label: '天资名称', type: 'text', placeholder: '例如：凡人' },
   { key: 'description', label: '天资描述', type: 'textarea', placeholder: '描述此天资的特点...' },
-  { key: 'total_points', label: '天道点', type: 'number', placeholder: '例如：20' },
   { key: 'rarity', label: '稀有度', type: 'number', placeholder: '1-10，数值越高越稀有' },
   { key: 'color', label: '辉光颜色', type: 'color', placeholder: '例如：#808080' },
 ] as const
@@ -172,8 +166,6 @@ const customTierFields = [
 function validateCustomTier(data: Partial<CustomTierData>) {
     const errors: Record<string, string> = {};
     if (!data.name?.trim()) errors.name = '天资名称不可为空';
-    const points = Number(data.total_points);
-    if (isNaN(points) || points < 0) errors.total_points = '天道点必须是非负数';
     const rarity = Number(data.rarity);
     if (isNaN(rarity) || rarity < 1 || rarity > 10) errors.rarity = '稀有度必须在1-10之间';
     return {
@@ -187,7 +179,6 @@ async function handleCustomSubmit(data: CustomTierData) {
     id: Date.now(),
     name: data.name,
     description: data.description,
-    total_points: parseInt(data.total_points, 10) || 10,
     rarity: parseInt(data.rarity, 10) || 1,
     color: data.color || '#808080',
   }
@@ -247,7 +238,6 @@ async function handleAIPromptSubmit(userPrompt: string) {
       id: Date.now(),
       name: parsedTier.name || parsedTier.名称 || '未命名天资',
       description: parsedTier.description || parsedTier.描述 || parsedTier.说明 || '',
-      total_points: parsedTier.total_points || parsedTier.总点数 || parsedTier.点数 || 10,
       color: parsedTier.color || parsedTier.颜色 || '#808080',
       rarity: parsedTier.rarity || parsedTier.稀有度 || 1,
       source: 'local'
@@ -294,7 +284,6 @@ async function handleEditSubmit(data: CustomTierData) {
   const updateData: Partial<TalentTier> = {
     name: data.name,
     description: data.description,
-    total_points: parseInt(data.total_points, 10) || 10,
     rarity: parseInt(data.rarity, 10) || 1,
     color: data.color || '#808080'
   };
@@ -321,7 +310,6 @@ const editInitialData = computed(() => {
   return {
     name: editingTier.value.name,
     description: editingTier.value.description,
-    total_points: editingTier.value.total_points.toString(),
     rarity: editingTier.value.rarity?.toString() || '1',
     color: editingTier.value.color
   };

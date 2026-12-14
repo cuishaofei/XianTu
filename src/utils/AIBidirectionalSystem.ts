@@ -29,13 +29,11 @@ import { filterProfilePrompt } from '@/utils/prompts/definitions/dataDefinitions
 import { isSaveDataV3, migrateSaveDataToLatest } from './saveMigration';
 import { parseJsonSmart } from '@/utils/jsonExtract';
 import type { APIUsageType } from '@/stores/apiManagementStore';
-import { buildJudgementRound, formatJudgementBlock } from '@/utils/judgement';
+import { buildSceneBriefing } from '@/utils/sceneBriefing';
 import { buildImagePromptRules, ensureStoryImages, harvestStoryImages, IMAGE_PROMPT_RULES, parseStoryImagesFromObject, type ParsedImage } from '@/services/imagePlaceholders';
 import { createStoryImageRecords, resolveImageApi, runPendingStoryImages } from '@/services/storyImageRunner';
 import { inferStoryNpcNames, isPlayerReference, normalizeWardrobeName, resolveStoryOutfits, VISUAL_SAVE_FIELDS } from '@/services/npcVisualReferences';
 import type { GenerateOptions } from '@/services/aiService';
-import { calculateFinalAttributes } from '@/utils/attributeCalculation';
-import type { InnateAttributes } from '@/types/game';
 
 type PlainObject = Record<string, unknown>;
 
@@ -384,10 +382,45 @@ class AIBidirectionalSystemClass {
     return harvestStoryImages({ text: cleaned });
   }
 
+  /** 归一化行动选项：兼容字符串数组、对象数组、JSON 字符串化数组与多行文本 */
+  private normalizeActionOptions(input: unknown): string[] {
+    const fromString = (raw: string): string[] => {
+      const text = raw.trim();
+      if (!text) return [];
+      if (text.startsWith('[') && text.endsWith(']')) {
+        try {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) return this.normalizeActionOptions(parsed);
+        } catch {
+          /* 继续按文本拆分 */
+        }
+      }
+      return text
+        .split(/\r?\n|；|;/)
+        .map((line) => line.replace(/^\s*(?:\d+\s*[.、)）]|[-*•])\s*/, '').trim())
+        .filter(Boolean);
+    };
+
+    if (typeof input === 'string') return fromString(input);
+    if (!Array.isArray(input)) return [];
+
+    const out: string[] = [];
+    for (const item of input) {
+      if (typeof item === 'string') {
+        out.push(...fromString(item));
+        continue;
+      }
+      if (item && typeof item === 'object') {
+        const rec = item as Record<string, unknown>;
+        const text = rec.text ?? rec.选项 ?? rec.内容 ?? rec.名称 ?? rec.action ?? rec.label;
+        if (typeof text === 'string') out.push(...fromString(text));
+      }
+    }
+    return out;
+  }
+
   private sanitizeActionOptionsForDisplay(options: unknown): string[] {
-    if (!Array.isArray(options)) return [];
-    return options
-      .filter((opt) => typeof opt === 'string')
+    return this.normalizeActionOptions(options)
       .map((opt) => sanitizeAITextForDisplay(opt).trim())
       .filter((opt) => opt.length > 0);
   }
@@ -460,6 +493,12 @@ class AIBidirectionalSystemClass {
 
       const result = String(optimizedText).trim();
       if (result && result.length > 0) {
+        // 润色只能改文笔，不能动判定：任一〔〕被改写就放弃本次润色
+        const blocks = this.collectJudgementBlocks(text);
+        if (blocks.length && !blocks.every((block) => result.includes(block))) {
+          console.warn('[文本优化] 判定标记被改写或删除，保留原文');
+          return text;
+        }
         console.log('[文本优化] 优化完成，原长度:', text.length, '新长度:', result.length);
         return result;
       }
@@ -470,6 +509,11 @@ class AIBidirectionalSystemClass {
       console.error('[文本优化] 优化失败:', error);
       return text;
     }
+  }
+
+  /** 提取正文中的〔〕判定块，用于润色前后比对 */
+  private collectJudgementBlocks(text: string): string[] {
+    return [...String(text || '').matchAll(/〔[^〕]{1,160}〕/g)].map((m) => m[0]);
   }
 
   private constructor() {}
@@ -614,25 +658,8 @@ class AIBidirectionalSystemClass {
         coreStatusSummary += `\n- 天赋: ${formatTalentsForPrompt(character.天赋)}`;
       }
 
-      // 判定用最终后天六司（含装备/天赋/功法动态加成），不能只用存档基值，否则穿装备等于白穿
-      let judgementAcquired: unknown = character?.后天六司;
-      try {
-        const innateForJudgement = (character?.先天六司 || {
-          根骨: 5, 灵性: 5, 悟性: 5, 气运: 5, 魅力: 5, 心性: 5,
-        }) as InnateAttributes;
-        judgementAcquired = calculateFinalAttributes(innateForJudgement, stateForAI as SaveData).后天六司;
-      } catch (error) {
-        console.warn('[判定] 动态后天六司计算失败，回退存档基值', error);
-      }
-
-      const judgementRound = buildJudgementRound({
-        先天六司: character?.先天六司,
-        后天六司: judgementAcquired,
-        属性: attributes,
-        效果: stateForAI.角色?.效果,
-        灵气浓度: stateForAI.角色?.位置?.灵气浓度,
-      });
-      coreStatusSummary += `\n\n${formatJudgementBlock(judgementRound)}`;
+      // 判定所需的当前场景事实（境界/状态/环境/手段），不含任何派生数值
+      coreStatusSummary += `\n\n${buildSceneBriefing(stateForAI)}`;
       // --- 结束 ---
 
       // 🔥 构建精简版存档数据（用于叙事判定，减少token消耗）
@@ -703,17 +730,10 @@ ${stateJsonString}
       const userActionForAI = (userMessage && userMessage.toString().trim()) || '继续当前活动';
 
       const recentEventsInject = this.buildRecentEventsInject(shortTermMemoryForPrompt);
-      const judgementInject: PromptInject = {
-        content: formatJudgementBlock(judgementRound),
-        role: 'system',
-        depth: 1,
-        position: 'in_chat',
-      };
       const injects: PromptInject[] = [
         { content: systemPrompt, role: 'system', depth: 4, position: 'in_chat' },
         { content: focusedNpcPrompt, role: 'system', depth: 3, position: 'in_chat' },
         ...(recentEventsInject ? [recentEventsInject] : []),
-        judgementInject,
         INPUT_GUARD_INJECT,
       ];
 
@@ -810,7 +830,6 @@ ${stateJsonString}
           { content: await buildSplitSystemPrompt(1), role: 'system', depth: 4, position: 'in_chat' },
           // 只在第1步注入最近事件，避免重复
           ...(recentEventsInject ? [recentEventsInject] : []),
-          judgementInject,
           INPUT_GUARD_INJECT,
         ];
         let step1Text = '';
@@ -935,6 +954,11 @@ ${step1Text}
       }
     } catch (error) {
       if (options?.image?.length) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      // 格式/解析类错误必须抛出：既不能把纯正文当回合结果，也不能伪装成一条“生成失败”的正文
+      if (/不是JSON|无法解析AI响应|格式错误|解析失败/.test(message)) {
+        throw error;
+      }
       console.error('[AI双向系统] AI生成失败:', error);
       gmResponse = {
         text: '（AI生成失败）',
@@ -2890,12 +2914,16 @@ ${saveDataJson}`, role: 'system', depth: 4, position: 'in_chat' },
       text = obj.text || obj.叙事文本 || obj.narrative || '';
       memory = obj.mid_term_memory || obj.中期记忆 || '';
       commands = obj.tavern_commands || obj.指令 || [];
-      actionOptions = obj.action_options || [];
+      actionOptions = obj.action_options ?? obj.行动选项 ?? obj.options ?? obj.选项 ?? [];
     }
     if (!text) {
-      // 4. 只抽 text 字段 5. 实在不行把整段当正文
+      // 只允许从“JSON 被截断/带围栏”的响应里抢救 text；
+      // 整段纯正文说明模型没按 JSON 输出，必须报错，不能当成一回合结果展示。
       const textMatch = responseText.match(/"(?:text|叙事文本|narrative)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-      text = textMatch?.[1] ? textMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"') : responseText;
+      if (!textMatch?.[1]) {
+        throw new Error('AI响应不是JSON结构（只有正文），已拒绝按正文处理');
+      }
+      text = textMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
     }
 
     // 双引号插图标记会截断 text 字段正则：从原文再捞一次
@@ -2904,9 +2932,23 @@ ${saveDataJson}`, role: 'system', depth: 4, position: 'in_chat' },
 
     if (!enableActionOptions) {
       actionOptions = [];
-    } else if (!actionOptions.length) {
-      console.warn('[AI双向系统] ⚠️ 容错模式：action_options为空，使用默认选项');
-      actionOptions = defaultActionOptions;
+    } else {
+      let normalizedOptions = this.normalizeActionOptions(actionOptions);
+      if (!normalizedOptions.length) {
+        // JSON 整体坏了也尽量把选项数组捞出来
+        const optionsMatch = responseText.match(/"action_options"\s*:\s*\[([\s\S]*?)\]/);
+        if (optionsMatch) {
+          normalizedOptions = [...optionsMatch[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)]
+            .map((m) => m[1].replace(/\\"/g, '"').replace(/\\n/g, '\n'))
+            .map((opt) => opt.trim())
+            .filter(Boolean);
+        }
+      }
+      if (!normalizedOptions.length) {
+        console.warn('[AI双向系统] ⚠️ 容错模式：action_options为空，使用默认选项');
+        normalizedOptions = defaultActionOptions;
+      }
+      actionOptions = normalizedOptions;
     }
 
     console.warn('[AI双向系统] 使用容错模式提取内容 - 文本长度:', text.length, '记忆:', memory.length, '指令数:', commands.length, '行动选项:', actionOptions.length);
@@ -2947,15 +2989,10 @@ ${saveDataJson}`, role: 'system', depth: 4, position: 'in_chat' },
         value: cmd.value
       }));
 
-      let actionOptions: unknown[] = [];
-      if (enableActionOptions) {
-        actionOptions = Array.isArray(obj.action_options) ? obj.action_options :
-                        Array.isArray(obj.行动选项) ? obj.行动选项 : [];
-      }
-
-      const filtered = (Array.isArray(actionOptions) ? actionOptions : []).filter((opt: unknown) => typeof opt === 'string' && opt.trim().length > 0);
-
-      let normalized = filtered as string[];
+      const rawOptions = enableActionOptions
+        ? (obj.action_options ?? obj.行动选项 ?? obj.options ?? obj.选项)
+        : undefined;
+      let normalized = this.normalizeActionOptions(rawOptions);
       if (enableActionOptions && normalized.length === 0) {
         console.warn('[parseAIResponse] ⚠️ action_options为空，使用默认选项');
         normalized = defaultActionOptions;

@@ -36,7 +36,6 @@ export interface TalentTier {
   id: number;
   name: string;
   description?: string | null;
-  total_points: number;
   rarity: number;
   color: string;
   source?: 'local' | 'cloud';
@@ -46,8 +45,6 @@ export interface Origin {
   id: number;
   name: string;
   description?: string | null;
-  talent_cost: number;
-  attribute_modifiers?: Record<string, number> | null;
   rarity: number;
   source?: 'local' | 'cloud';
   background_effects?: { type: string; description: string }[];
@@ -61,29 +58,29 @@ export interface SpiritRoot {
   cultivation_speed?: string;
   special_effects?: string[];
   base_multiplier: number;
-  talent_cost: number;
   rarity?: number;
   source?: 'local' | 'cloud';
 }
 
 // --- 全新存档与游戏状态结构 ---
 
+/** 天赋对判定的影响方式：升/降一档、直接免判、直接禁止 */
+export type TalentEffectKind = '升档' | '降档' | '免判' | '禁止';
+
+export interface TalentEffect {
+  类型: TalentEffectKind;
+  判定: string[];
+}
+
 export interface Talent {
   id: number; // 统一为数字ID以匹配后端
   name: string;
   description?: string | null;
-  talent_cost: number;
   rarity: number;
   tier_id?: number | null;
   tier?: TalentTier | null;
   source?: 'local' | 'cloud';
-  effects?: Array<{
-    类型: string;
-    目标?: string;
-    数值: number;
-    技能?: string;
-    名称?: string;
-  }>;
+  效果?: TalentEffect;
 }
 
 export interface CharacterGameState {
@@ -95,12 +92,6 @@ export interface CharacterGameState {
   mana?: number; mana_max?: number;
   spirit?: number; spirit_max?: number;
   lifespan?: number; lifespan_max?: number;
-  root_bone?: number;
-  spirituality?: number;
-  comprehension?: number;
-  fortune?: number;
-  charm?: number;
-  temperament?: number;
 }
 
 export type CharacterSaveData = {
@@ -147,14 +138,6 @@ export interface Character {
   talents: Talent[];
   reputation: number;
 
-  // --- 先天六司 (永不改变) ---
-  root_bone: number;
-  spirituality: number;
-  comprehension: number;
-  fortune: number;
-  charm: number;
-  temperament: number;
-
   // --- 创角选择 (永不改变) ---
   world?: World | null;
   talent_tier?: TalentTier | null;
@@ -189,14 +172,6 @@ export interface CharacterCreationPayload {
   origin: Origin | null;  // 允许为null，表示随机出身
   spiritRoot: SpiritRoot | null;  // 允许为null，表示随机灵根
   talents: Talent[];
-  baseAttributes: {
-    root_bone: number;
-    spirituality: number;
-    comprehension: number;
-    fortune: number;
-    charm: number;
-    temperament: number;
-  };
   mode: '单机' | '联机';
   age: number;
   gender: string;
@@ -225,14 +200,6 @@ export type AllSaves = Record<string, any[]>;
 export interface InitialGameData {
   baseInfo: {
     名字: string;
-    先天六司?: {
-      根骨?: number;
-      灵性?: number;
-      悟性?: number;
-      气运?: number;
-      魅力?: number;
-      心性?: number;
-    };
     性别?: string;
     世界?: string;
     天资?: any; // 允许包含描述的复杂类型

@@ -24,8 +24,6 @@ import {
 //                           本地类型定义
 // =======================================================================
 
-export type AttributeKey = 'root_bone' | 'spirituality' | 'comprehension' | 'fortune' | 'charm' | 'temperament';
-
 export interface CharacterCreationPayload {
   character_name: string;
   gender: string;
@@ -33,12 +31,6 @@ export interface CharacterCreationPayload {
   world_id: number | '';
   talent_tier_id: number | '';
   current_age: number;
-  root_bone: number;
-  spirituality: number;
-  comprehension: number;
-  fortune: number;
-  charm: number;
-  temperament: number;
   origin_id: number | null;
   spirit_root_id: number | null;
   selected_talent_ids: number[];
@@ -59,7 +51,7 @@ interface CharacterCreationDataWithSource {
   talents: TalentWithSource[];
 }
 
-const TOTAL_STEPS = 7;
+const TOTAL_STEPS = 6;
 
 // Type guard to validate the structure of DAD_creationData from Tavern
 function isDADCustomData(data: unknown): data is DADCustomData {
@@ -102,12 +94,6 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
     world_id: '',
     talent_tier_id: '',
     current_age: 16,
-    root_bone: 0,
-    spirituality: 0,
-    comprehension: 0,
-    fortune: 0,
-    charm: 0,
-    temperament: 0,
     origin_id: null,
     spirit_root_id: null,
     selected_talent_ids: [],
@@ -142,47 +128,37 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
   // 难度提示词配置（切换式，非叠加）
   const difficultyPrompts: Record<DifficultyLevel, string> = {
     简单: `【难度模式：简单】
-- 世界对主角较为友善，机缘频繁出现
-- 敌人实力普遍较弱，战斗容易获胜
+- 世界对主角较为友善，机缘更容易遇上
+- 敌人普遍比主角弱，正面交手多能应付
 - 资源获取容易，修炼进度较快
-- 突破瓶颈的难度降低
-- NPC对主角态度友好，容易获得帮助
-- 判定难度-3，幸运点+3`,
+- 突破的前置条件更容易凑齐
+- NPC态度友好，愿意帮忙
+- 同类事情定档时降一档（最低极易）；失败后果从轻`,
     普通: `【难度模式：普通】
 - 世界遵循正常修仙规则，机缘与危险并存
-- 敌人实力与主角相当，战斗需要策略
+- 敌人实力与主角相当，交手要看手段与准备
 - 资源获取需要努力，修炼进度正常
-- 突破瓶颈需要积累和机缘
-- NPC态度中立，需要建立关系
-- 判定难度正常，无额外修正`,
+- 突破需要积累与机缘，缺一不可
+- NPC态度中立，需要自己建立关系
+- 按[判定系统]常规定档，不额外升降`,
     困难: `【难度模式：困难】天道对主角格外严苛！
 - 世界充满危险，机缘稀少且竞争激烈
-- 敌人实力普遍较强，战斗需要谨慎
+- 敌人普遍比主角强，正面交手要三思
 - 资源稀缺，修炼进度缓慢
-- 突破瓶颈困难重重，需要特殊机缘
-- NPC对主角态度冷淡，需要付出代价获得帮助
-【困难模式惩罚】
-- 所有判定难度+3
-- 幸运点上限-3
-- 大失败阈值扩大：<难度-9即为大失败
-- 失败必有代价，不可轻描淡写
+- 突破关卡重重，往往要拿命去换
+- NPC态度冷淡，帮忙要付代价
+- 同类事情定档升一档；失败必有代价，不可轻描淡写
 - 敌人境界普遍比主角高半级到一级`,
     噩梦: `【难度模式：噩梦】天道要看这只蝼蚁如何挣扎！
-- 世界极度危险，处处是陷阱和敌人
-- 敌人实力远超主角，战斗九死一生
+- 世界极度危险，处处是陷阱与敌意
+- 敌人实力远超主角，动手多是九死一生
 - 资源极度稀缺，修炼举步维艰
-- 突破瓶颈几乎不可能，需要逆天机缘
-- NPC对主角充满敌意，信任难以建立
-- 死亡风险极高，每一步都需谨慎
-【噩梦模式惩罚】
-- 所有判定难度+6
-- 幸运点上限-6，下限-3
-- 大失败阈值扩大：<难度-6即为大失败
-- 大失败惩罚翻倍（重伤变濒死，损失翻倍）
-- 失败也有严重代价
+- 突破近乎不可能，只能等逆天机缘
+- NPC满怀戒心甚至敌意，信任极难建立
+- 同类事情定档升两档；失败后果加重（重伤、残疾、被俘）
 - 敌人境界普遍比主角高一到两级
-- 开局自带负面状态：【天道试炼】（所有判定-2，持续整个游戏）
-- 机缘出现概率减半，陷阱出现概率翻倍`
+- 开局自带负面状态【天道试炼】：涉及主角自身的判定定档时再升一档，整局伴随
+- 机缘极少，陷阱极多`
   };
 
   // 获取当前难度的提示词
@@ -292,67 +268,11 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
 
   // --- GETTERS ---
   const totalSteps = computed(() => TOTAL_STEPS);
-  const attributes = computed(() => ({
-    root_bone: characterPayload.value.root_bone,
-    spirituality: characterPayload.value.spirituality,
-    comprehension: characterPayload.value.comprehension,
-    fortune: characterPayload.value.fortune,
-    charm: characterPayload.value.charm,
-    temperament: characterPayload.value.temperament,
-  }));
   const selectedWorld = computed(() => creationData.value.worlds.find(w => w.id === characterPayload.value.world_id) || null);
   const selectedTalentTier = computed(() => creationData.value.talentTiers.find(t => t.id === characterPayload.value.talent_tier_id) || null);
   const selectedOrigin = computed(() => creationData.value.origins.find(o => o.id === characterPayload.value.origin_id) || null);
   const selectedSpiritRoot = computed(() => creationData.value.spiritRoots.find(s => s.id === characterPayload.value.spirit_root_id) || null);
   const selectedTalents = computed(() => creationData.value.talents.filter(t => characterPayload.value.selected_talent_ids.includes(t.id)));
-
-  const bonusTalentPoints = computed(() => {
-    let points = 0;
-    if (selectedTalents.value.some(t => t.name === '霸王血脉')) {
-      points += 1;
-      console.log('[天道点计算] 检测到 "霸王血脉" 天赋, 增加 1 天道点');
-    }
-    return points;
-  });
-
-  const remainingTalentPoints = computed(() => {
-    if (!selectedTalentTier.value) return 0;
-
-    let points = selectedTalentTier.value.total_points;
-    console.log('[天道点计算] 初始天道点:', points);
-
-    // Add bonus points from talents
-    points += bonusTalentPoints.value;
-
-    if (selectedOrigin.value) {
-      console.log('[天道点计算] 出生消耗:', selectedOrigin.value.talent_cost);
-      points -= selectedOrigin.value.talent_cost;
-    }
-
-    if (selectedSpiritRoot.value) {
-      console.log('[天道点计算] 灵根消耗:', selectedSpiritRoot.value.talent_cost);
-      points -= selectedSpiritRoot.value.talent_cost;
-    }
-
-    const talentCost = selectedTalents.value.reduce((total, talent) => total + talent.talent_cost, 0);
-    console.log('[天道点计算] 已选天赋数量:', selectedTalents.value.length);
-    console.log('[天道点计算] 已选天赋列表:', selectedTalents.value.map(t => ({ 名称: t.name, 消耗: t.talent_cost })));
-    console.log('[天道点计算] 天赋总消耗:', talentCost);
-    points -= talentCost;
-
-    const allocatedAttributePoints = Object.values(attributes.value).reduce((sum, val) => sum + val, 0);
-    console.log('[天道点计算] 先天六司总和:', allocatedAttributePoints);
-    points -= allocatedAttributePoints;
-
-    console.log('[天道点计算] 最终剩余:', points);
-    return points;
-  });
-
-  const totalTalentCost = computed(() => {
-    if (!selectedTalentTier.value) return 0;
-    const cost = selectedTalentTier.value.total_points - remainingTalentPoints.value;
-    return Math.max(0, cost);
-  });
 
   // --- ACTIONS ---
 
@@ -389,12 +309,6 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
       world_id: '',
       talent_tier_id: '',
       current_age: 16,
-      root_bone: 0,
-      spirituality: 0,
-      comprehension: 0,
-      fortune: 0,
-      charm: 0,
-      temperament: 0,
       origin_id: null,
       spirit_root_id: null,
       selected_talent_ids: [],
@@ -616,10 +530,10 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
       };
 
       const cloudWorldsWithSource = safeTransform<World>(cloudWorlds, { id: 0, name: '', era: '', description: '' });
-      const cloudTalentTiersWithSource = safeTransform<TalentTier>(cloudTalentTiers, { id: 0, name: '未知天资', description: '', total_points: 20, rarity: 1, color: '#FFFFFF' });
-      const cloudOriginsWithSource = safeTransform<Origin>(cloudOrigins, { id: 0, name: '', description: '', talent_cost: 0, attribute_modifiers: {}, rarity: 0 });
-      const cloudSpiritRootsWithSource = safeTransform<SpiritRoot>(cloudSpiritRoots, { id: 0, name: '', tier: '', description: '', base_multiplier: 0, talent_cost: 0 });
-      const cloudTalentsWithSource = safeTransform<Talent>(cloudTalents, { id: 0, name: '', description: '', talent_cost: 0, rarity: 0 });
+      const cloudTalentTiersWithSource = safeTransform<TalentTier>(cloudTalentTiers, { id: 0, name: '未知天资', description: '', rarity: 1, color: '#FFFFFF' });
+      const cloudOriginsWithSource = safeTransform<Origin>(cloudOrigins, { id: 0, name: '', description: '', rarity: 0 });
+      const cloudSpiritRootsWithSource = safeTransform<SpiritRoot>(cloudSpiritRoots, { id: 0, name: '', tier: '', description: '', base_multiplier: 0 });
+      const cloudTalentsWithSource = safeTransform<Talent>(cloudTalents, { id: 0, name: '', description: '', rarity: 0 });
       
       // 使用当前 store 中的数据作为本地数据源进行合并，而不是用初始常量
       const localWorlds = creationData.value.worlds;
@@ -876,12 +790,6 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
     characterPayload.value.origin_id = null;
     characterPayload.value.spirit_root_id = null;
     characterPayload.value.selected_talent_ids = [];
-    characterPayload.value.root_bone = 0;
-    characterPayload.value.spirituality = 0;
-    characterPayload.value.comprehension = 0;
-    characterPayload.value.fortune = 0;
-    characterPayload.value.charm = 0;
-    characterPayload.value.temperament = 0;
   }
   function selectOrigin(originId: number | null) { characterPayload.value.origin_id = originId; }
   function selectSpiritRoot(rootId: number | null) { characterPayload.value.spirit_root_id = rootId; }
@@ -890,7 +798,6 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
     if (index > -1) characterPayload.value.selected_talent_ids.splice(index, 1);
     else characterPayload.value.selected_talent_ids.push(talentId);
   }
-  function setAttribute(key: AttributeKey, value: number) { if (key in characterPayload.value) characterPayload.value[key] = value; }
 
   function setAIGeneratedSpiritRoot(spiritRoot: SpiritRoot) {
     if (!spiritRoot || typeof spiritRoot !== 'object' || !spiritRoot.name) return;
@@ -991,11 +898,11 @@ export const useCharacterCreationStore = defineStore('characterCreation', () => 
     // 创建流程状态
     isCreating, creationPhase, creationError,
     gameDifficulty, currentDifficultyPrompt, // 难度配置
-    totalSteps, attributes, selectedWorld, selectedTalentTier, selectedOrigin, selectedSpiritRoot, selectedTalents, remainingTalentPoints, totalTalentCost, bonusTalentPoints,
+    totalSteps, selectedWorld, selectedTalentTier, selectedOrigin, selectedSpiritRoot, selectedTalents,
     initializeStore, fetchCloudWorlds, fetchAllCloudData, addWorld, addTalentTier, addOrigin, addSpiritRoot, addTalent, addGeneratedData,
     removeWorld, removeTalentTier, removeOrigin, removeSpiritRoot, removeTalent, // 导出删除函数
     updateWorld, updateTalentTier, updateOrigin, updateSpiritRoot, updateTalent, getItemById, // 导出编辑函数
-    selectWorld, selectTalentTier, selectOrigin, selectSpiritRoot, toggleTalent, setAttribute,
+    selectWorld, selectTalentTier, selectOrigin, selectSpiritRoot, toggleTalent,
     resetCharacter, nextStep, prevStep, goToStep, setMode, toggleLocalCreation, setInitialGameMessage, setWorldGenerationConfig,
     resetOnExit, startLocalCreation, startCloudCreation, persistCustomData,
     setAIGeneratedSpiritRoot,

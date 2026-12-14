@@ -609,15 +609,6 @@ export const useCharacterStore = defineStore('characterV3', () => {
       出生: creationStore.selectedOrigin || '随机出身',
       灵根: creationStore.selectedSpiritRoot || '随机灵根',
       天赋: creationStore.selectedTalents,
-      // 确保后天六司存在且初始化为0（开局默认全为0）
-      后天六司: baseInfo.后天六司 || {
-        根骨: 0,
-        灵性: 0,
-        悟性: 0,
-        气运: 0,
-        魅力: 0,
-        心性: 0,
-      },
     };
     debug.log('角色商店', '构建权威创角信息:', authoritativeBaseInfo);
 

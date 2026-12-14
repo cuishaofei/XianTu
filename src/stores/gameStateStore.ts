@@ -23,7 +23,6 @@ import type {
   SectSystemV2,
   StatusEffect,
 } from '@/types/game';
-import { calculateFinalAttributes } from '@/utils/attributeCalculation';
 import { isTavernEnv } from '@/utils/tavern';
 import { ensureSystemConfigHasNsfw } from '@/utils/nsfw';
 import { isSaveDataV3, migrateSaveDataToLatest } from '@/utils/saveMigration';
@@ -671,12 +670,6 @@ export const useGameStateStore = defineStore('gameState', {
           联机: online,
         },
       };
-
-      // 动态计算后天六司（装备/天赋加成）
-      // 注意：这里不能将计算后的"后天六司"（总值）保存回 character.后天六司（基值），
-      // 否则会导致下次加载时重复叠加天赋/装备加成（基值被污染为总值，再算一遍加成）。
-      // character.后天六司 应该只存储永久性的消耗品加成。
-      // 天赋/装备加成应在运行时动态计算，不落盘到该字段。
 
       // 变量页只展示结构。叙事历史通常是存档里最大的一块，整份再序列化一次会在手机上把页面撑白。
       if (options?.omitNarrative && v3.系统) {

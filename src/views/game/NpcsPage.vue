@@ -157,10 +157,6 @@
                   <span v-for="tl in talentsOf(selected)" :key="tl.name" class="gm-chip gold" :title="tl.desc">{{ tl.name }}</span>
                 </div>
               </section>
-              <section class="gm-section">
-                <h4 class="gm-label">先天六司</h4>
-                <RadarChart class="nd-radar" :items="sixSiItems(selected)" :size="210" />
-              </section>
             </template>
 
             <!-- 记忆 -->
@@ -291,7 +287,7 @@ import { canAccessNpcPrivate } from '@/utils/characterProfilePrivacy';
 import { useCharacterStore } from '@/stores/characterStore';
 import { toast } from '@/utils/toast';
 import {
-  SIX_SI_KEYS, ageFrom, descOf, favorInfo, formatSpiritRoot, nameOf, normalizeSixSi, qualityLabel, toNumber, vitalInfo,
+  ageFrom, descOf, favorInfo, formatSpiritRoot, nameOf, qualityLabel, toNumber, vitalInfo,
 } from '@/utils/gameDisplay';
 import {
   deleteMemory, deleteNpc, deleteSummary, exportNpc, exportNpcMemories, exportNpcToWorldbook, memoryParts,
@@ -302,7 +298,6 @@ import ListDetail from '@/components/game/ListDetail.vue';
 import EmptyState from '@/components/game/EmptyState.vue';
 import PageTabs from '@/components/game/PageTabs.vue';
 import VitalRow from '@/components/game/VitalRow.vue';
-import RadarChart from '@/components/game/RadarChart.vue';
 import QualityText from '@/components/game/QualityText.vue';
 import SplendorProfile from '@/components/game/SplendorProfile.vue';
 import CharacterVisualPanel from '@/components/game/CharacterVisualPanel.vue';
@@ -446,10 +441,6 @@ const npcAge = (n: NpcProfile) => {
 const traits = (n: NpcProfile) => (Array.isArray(n.性格特征) ? n.性格特征 : n.性格 ? [n.性格] : []).filter(Boolean);
 const bottomLines = (n: NpcProfile) => (Array.isArray(n.人格底线) ? n.人格底线 : n.人格底线 ? [n.人格底线] : []).filter(Boolean);
 const talentsOf = (n: NpcProfile) => (Array.isArray(n.天赋) ? n.天赋 : []).map((t) => ({ name: nameOf(t), desc: descOf(t) })).filter((t) => t.name);
-const sixSiItems = (n: NpcProfile) => {
-  const s = normalizeSixSi(n.先天六司);
-  return SIX_SI_KEYS.map((k) => ({ label: k, value: s[k] }));
-};
 const npcVitals = (n: NpcProfile) => {
   const a = (n.属性 || {}) as any;
   const age = n.出生日期 ? ageFrom(n.出生日期, gs.gameTime) : 0;
@@ -845,10 +836,6 @@ const removeNpc = async () => {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-
-.nd-radar {
-  margin: 0 auto;
 }
 
 .mem-tools {

@@ -156,13 +156,10 @@
         </article>
 
         <article v-if="props.isLocalCreation" class="fate-card wide">
-          <span class="fate-label">{{ $t('先天六司') }}</span>
-          <div class="attr-row">
-            <div v-for="attr in attributeSummary" :key="attr.key" class="attr-cell">
-              <span class="attr-cell-name">{{ $t(attr.label) }}</span>
-              <span class="attr-cell-value">{{ store.attributes[attr.key] }}</span>
-            </div>
-          </div>
+          <span class="fate-label">{{ $t('命格天定') }}</span>
+          <p class="fate-desc">
+            {{ $t('气血、灵气、神识与寿元不预先分配：踏入此界的那一刻，才由天道依你的出身、灵根与年岁定下。') }}
+          </p>
         </article>
 
         <article v-else class="fate-card wide">
@@ -188,15 +185,6 @@ const props = defineProps<{
 }>()
 
 const genderOptions = ['男', '女', '双性'] as const
-
-const attributeSummary = [
-  { key: 'root_bone', label: '根骨' },
-  { key: 'spirituality', label: '灵性' },
-  { key: 'comprehension', label: '悟性' },
-  { key: 'fortune', label: '气运' },
-  { key: 'charm', label: '魅力' },
-  { key: 'temperament', label: '心性' },
-] as const
 
 // 从酒馆获取当前Persona名字（只在名字为空时获取，避免重试时覆盖）
 onMounted(async () => {
@@ -540,46 +528,11 @@ const validateAge = () => {
   color: var(--cc-text-3);
 }
 
-.attr-row {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-.attr-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.55rem 0.25rem;
-  border: 1px solid var(--cc-divider);
-  border-radius: 6px;
-  background: var(--cc-surface-2);
-}
-
-.attr-cell-name {
-  font-size: 0.75rem;
-  letter-spacing: 0.15em;
-  color: var(--cc-text-3);
-}
-
-.attr-cell-value {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--cc-gold);
-  font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 720px) {
   .form-grid,
   .fate-grid,
   .talent-list {
     grid-template-columns: 1fr;
-  }
-
-  .attr-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .title {

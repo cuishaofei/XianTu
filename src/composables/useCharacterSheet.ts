@@ -4,10 +4,9 @@
 import { computed } from 'vue';
 import { useGameStateStore } from '@/stores/gameStateStore';
 import { formatRealmWithStage } from '@/utils/realmUtils';
-import { calculateFinalAttributes, getAttributeDescription } from '@/utils/attributeCalculation';
 import { LOCAL_TALENTS } from '@/data/creationData';
 import {
-  SIX_SI_KEYS, ageFrom, descOf, formatSpiritRoot, nameOf, normalizeSixSi, playerVitals, reputationInfo, toNumber,
+  ageFrom, descOf, formatSpiritRoot, nameOf, playerVitals, reputationInfo, toNumber,
 } from '@/utils/gameDisplay';
 
 export function useCharacterSheet() {
@@ -51,30 +50,20 @@ export function useCharacterSheet() {
   const reputation = computed(() => reputationInfo((gs.attributes as any)?.声望));
   const location = computed(() => String((gs.location as any)?.描述 || '行踪未定'));
 
-  const sixSi = computed(() => {
-    const innate = normalizeSixSi(character.value?.先天六司);
-    let acquired = normalizeSixSi(character.value?.后天六司);
-    let final = SIX_SI_KEYS.reduce((acc, k) => ({ ...acc, [k]: innate[k] + acquired[k] }), {} as Record<string, number>);
-    try {
-      const saveData = gs.toSaveData();
-      if (saveData) {
-        const r = calculateFinalAttributes(innate as any, saveData);
-        acquired = normalizeSixSi(r.后天六司);
-        final = normalizeSixSi(r.最终六司);
-      }
-    } catch {
-      /* 数据不全时退回 先天 + 存档后天 */
-    }
-    return SIX_SI_KEYS.map((k) => ({
-      key: k,
-      innate: innate[k],
-      acquired: acquired[k],
-      final: final[k],
-      desc: getAttributeDescription(k, Math.max(0, Math.min(10, Math.round(final[k])))),
-    }));
-  });
-
   const spiritRoot = computed(() => formatSpiritRoot(character.value?.灵根));
+
+  /** 已解锁的大道与当前阶段，用于面板摘要 */
+  const daos = computed(() => {
+    const list = character.value?.大道?.大道列表;
+    if (!list || typeof list !== 'object') return [];
+    return Object.entries(list as Record<string, any>)
+      .filter(([, dao]) => dao && dao.是否解锁 !== false)
+      .map(([name, dao]) => {
+        const stages = Array.isArray(dao.阶段列表) ? dao.阶段列表 : [];
+        const stage = stages[Number(dao.当前阶段)];
+        return { name, stage: String(stage?.名称 || '') };
+      });
+  });
 
   const talentTier = computed(() => {
     const t = character.value?.天资;
@@ -101,6 +90,6 @@ export function useCharacterSheet() {
 
   return {
     ready, name, age, identityLine, origin, realm, vitals, reputation, location,
-    sixSi, spiritRoot, talentTier, talents, effects, body,
+    spiritRoot, daos, talentTier, talents, effects, body,
   };
 }

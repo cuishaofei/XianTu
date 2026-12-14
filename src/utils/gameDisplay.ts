@@ -219,15 +219,6 @@ export function favorInfo(favor: unknown): { label: string; tone: string; percen
 
 // ─── 其他 ────────────────────────────────────────────────
 
-export const SIX_SI_KEYS = ['根骨', '灵性', '悟性', '气运', '魅力', '心性'] as const;
-export type SixSiKey = (typeof SIX_SI_KEYS)[number];
-
-/** 缺字段按 0 补齐 */
-export function normalizeSixSi(v: unknown): Record<SixSiKey, number> {
-  const o = isObj(v) ? v : {};
-  return Object.fromEntries(SIX_SI_KEYS.map((k) => [k, toNumber(o[k])])) as Record<SixSiKey, number>;
-}
-
 /** 把对象（增幅、效果）拍平成「键 值」文字行 */
 export function flattenEffect(v: unknown, prefix = ''): string[] {
   if (v === null || v === undefined || v === '') return [];

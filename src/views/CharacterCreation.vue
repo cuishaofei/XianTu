@@ -94,9 +94,8 @@
               ref="step5Ref"
               @ai-generate="handleAIGenerateClick"
             />
-            <Step6_AttributeAllocation v-else-if="store.currentStep === 6" />
             <Step7_Preview
-              v-else-if="store.currentStep === 7"
+              v-else-if="store.currentStep === 6"
               :is-local-creation="store.isLocalCreation"
             />
           </div>
@@ -109,18 +108,6 @@
           <ArrowLeft :size="16" />
           <span>{{ store.currentStep === 1 ? $t('返回道途') : $t('上一步') }}</span>
         </button>
-
-        <!-- 剩余天道点 -->
-        <div class="points-display">
-          <div
-            v-if="store.currentStep >= 3 && store.currentStep <= 7"
-            class="destiny-points"
-            :class="{ low: store.remainingTalentPoints < 0 }"
-          >
-            <span class="points-label">{{ $t('剩余天道点') }}</span>
-            <span class="points-value">{{ store.remainingTalentPoints }}</span>
-          </div>
-        </div>
 
         <button
           type="button"
@@ -165,7 +152,6 @@ import Step2_TalentTierSelection from '../components/character-creation/Step2_Ta
 import Step3_OriginSelection from '../components/character-creation/Step3_OriginSelection.vue'
 import Step4_SpiritRootSelection from '../components/character-creation/Step4_SpiritRootSelection.vue'
 import Step5_TalentSelection from '../components/character-creation/Step5_TalentSelection.vue'
-import Step6_AttributeAllocation from '../components/character-creation/Step6_AttributeAllocation.vue'
 import Step7_Preview from '../components/character-creation/Step7_Preview.vue'
 import RedemptionCodeModal from '../components/character-creation/RedemptionCodeModal.vue'
 import CultivationBoard from '../components/character-creation/CultivationBoard.vue'
@@ -392,7 +378,6 @@ const stepLabels = computed(() => [
   t('转世因果'),
   t('测灵问道'),
   t('神通择定'),
-  t('命格天成'),
   t('窥天算命'),
 ])
 
@@ -408,11 +393,7 @@ const progressPercent = computed(() => {
   return `${((store.currentStep - 1) / total) * 100}%`;
 });
 
-const isNextBlocked = computed(() =>
-  store.isCreating ||
-  isNextDisabled.value ||
-  (store.currentStep === store.totalSteps && store.remainingTalentPoints < 0)
-);
+const isNextBlocked = computed(() => store.isCreating || isNextDisabled.value);
 
 const characterDataForPreset = computed(() => ({
   // 基础信息
@@ -427,16 +408,6 @@ const characterDataForPreset = computed(() => ({
   origin: store.selectedOrigin,
   spiritRoot: store.selectedSpiritRoot,
   talents: store.selectedTalents,
-
-  // 先天六司
-  baseAttributes: {
-    root_bone: store.attributes.root_bone,
-    spirituality: store.attributes.spirituality,
-    comprehension: store.attributes.comprehension,
-    fortune: store.attributes.fortune,
-    charm: store.attributes.charm,
-    temperament: store.attributes.temperament,
-  }
 }))
 
 const handleBack = () => {
@@ -448,30 +419,9 @@ const handleBack = () => {
 }
 
 const isNextDisabled = computed(() => {
-  const currentStep = store.currentStep;
-  const totalSteps = store.totalSteps;
-  const selectedWorld = store.selectedWorld;
-  const selectedTalentTier = store.selectedTalentTier;
-  const remainingPoints = store.remainingTalentPoints;
-  const generating = store.isCreating;
-
-  console.log('[DEBUG] 按钮状态检查 - 当前步骤:', currentStep, '/', totalSteps);
-  console.log('[DEBUG] 按钮状态检查 - isCreating:', generating);
-  console.log('[DEBUG] 按钮状态检查 - 选中的世界:', selectedWorld?.name);
-  console.log('[DEBUG] 按钮状态检查 - 选中的天资:', selectedTalentTier?.name);
-  console.log('[DEBUG] 按钮状态检查 - 剩余天赋点:', remainingPoints);
-
-  // You can add validation logic here for each step
-  if (currentStep === 1 && !selectedWorld) {
-    console.log('[DEBUG] 按钮被禁用：第1步未选择世界');
-    return true;
-  }
-  if (currentStep === 2 && !selectedTalentTier) {
-    console.log('[DEBUG] 按钮被禁用：第2步未选择天资');
-    return true;
-  }
-
-  console.log('[DEBUG] 按钮状态：启用');
+  // 步骤校验：未完成必选项则禁用“下一步”
+  if (store.currentStep === 1 && !store.selectedWorld) return true;
+  if (store.currentStep === 2 && !store.selectedTalentTier) return true;
   return false;
 })
 
@@ -575,39 +525,7 @@ async function createCharacter() {
   try {
     // 2. 角色名由酒馆助手的角色管理功能编辑，此处不同步
 
-    // 3. 构造 CharacterBaseInfo
-    // 3. 构造 CharacterBaseInfo，确保所有选择都使用完整的对象结构
-    const _baseInfo = {
-      名字: store.characterPayload.character_name,
-      性别: store.characterPayload.gender,
-      种族: store.characterPayload.race,
-      // 🔥 关键修复：确保所有核心选择都传递完整对象，而不仅仅是名称或ID
-      // 这解决了下游服务（如AI提示生成）无法获取详细描述的问题
-      世界: store.selectedWorld,
-      天资: store.selectedTalentTier,
-      出生: store.selectedOrigin || '随机出身', // service层会处理字符串
-      灵根: store.selectedSpiritRoot || '随机灵根', // service层会处理字符串
-      天赋: store.selectedTalents,
-      先天六司: {
-        根骨: store.attributes.root_bone,
-        灵性: store.attributes.spirituality,
-        悟性: store.attributes.comprehension,
-        气运: store.attributes.fortune,
-        魅力: store.attributes.charm,
-        心性: store.attributes.temperament,
-      },
-      后天六司: {
-        根骨: 0,
-        灵性: 0,
-        悟性: 0,
-        气运: 0,
-        魅力: 0,
-        心性: 0,
-      },
-      // 移除冗余的 "详情" 字段，因为主字段现在就是完整对象
-    };
-
-    // 4. 构造完整的创建载荷并发射creation-complete事件
+    // 3. 构造完整的创建载荷并发射creation-complete事件
     const creationPayload = {
       charId: `char_${Date.now()}`,
       characterName: store.characterPayload.character_name,
@@ -616,14 +534,6 @@ async function createCharacter() {
       origin: store.selectedOrigin,
       spiritRoot: store.selectedSpiritRoot,
       talents: store.selectedTalents,
-      baseAttributes: {
-        root_bone: store.attributes.root_bone,
-        spirituality: store.attributes.spirituality,
-        comprehension: store.attributes.comprehension,
-        fortune: store.attributes.fortune,
-        charm: store.attributes.charm,
-        temperament: store.attributes.temperament,
-      },
       mode: (store.isLocalCreation ? '单机' : '联机') as '单机' | '联机',
       age: store.characterPayload.current_age,
       gender: store.characterPayload.gender,
@@ -688,15 +598,7 @@ async function onStoreCompleted(result: { success: boolean; message: string; pre
           talentTier: store.selectedTalentTier ?? null,
           origin: store.selectedOrigin ?? null,
           spiritRoot: store.selectedSpiritRoot ?? null,
-          talents: store.selectedTalents ?? [],
-          baseAttributes: {
-            root_bone: store.attributes.root_bone,
-            spirituality: store.attributes.spirituality,
-            comprehension: store.attributes.comprehension,
-            fortune: store.attributes.fortune,
-            charm: store.attributes.charm,
-            temperament: store.attributes.temperament,
-          }
+          talents: store.selectedTalents ?? []
         }
       };
       
@@ -761,12 +663,6 @@ async function onLoadCompleted(result: { success: boolean; message: string; pres
       origin_id: origin ? origin.id : null,
       spirit_root_id: spiritRoot ? spiritRoot.id : null,
       selected_talent_ids: talentIds,
-      root_bone: presetData.baseAttributes?.root_bone ?? 0,
-      spirituality: presetData.baseAttributes?.spirituality ?? 0,
-      comprehension: presetData.baseAttributes?.comprehension ?? 0,
-      fortune: presetData.baseAttributes?.fortune ?? 0,
-      charm: presetData.baseAttributes?.charm ?? 0,
-      temperament: presetData.baseAttributes?.temperament ?? 0,
     };
 
     // 4. 一次性更新整个 payload

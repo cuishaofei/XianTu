@@ -289,8 +289,6 @@ const buildDefaultIdentity = () => ({
   出生: '散修',
   灵根: '五行杂灵根',
   天赋: [],
-  先天六司: { 根骨: 5, 灵性: 5, 悟性: 5, 气运: 5, 魅力: 5, 心性: 5 },
-  后天六司: { 根骨: 0, 灵性: 0, 悟性: 0, 气运: 0, 魅力: 0, 心性: 0 },
 });
 
 export function migrateSaveDataToLatest(raw: SaveData): { migrated: SaveDataV3; report: SaveMigrationReport } {

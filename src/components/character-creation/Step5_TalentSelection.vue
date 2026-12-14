@@ -42,7 +42,6 @@
             </span>
             <div class="cc-item-main">
               <span class="cc-item-name">{{ talent.name }}</span>
-              <span class="cc-item-meta">{{ talent.talent_cost || 0 }} {{ $t('点') }}</span>
             </div>
             <div v-if="(talent.source === 'cloud' || talent.source === 'local') && store.isLocalCreation" class="cc-item-tools">
               <button type="button" class="cc-icon-btn" :title="$t('编辑此项')" @click.stop="openEditModal(talent)">
@@ -66,9 +65,6 @@
           <div class="cc-detail-rule"></div>
           <div class="cc-detail-body">
             <p>{{ activeTalent.description || $t('此天赋之玄妙，需自行领悟。') }}</p>
-          </div>
-          <div class="cc-stat-row">
-            <span class="cc-stat">{{ $t('消耗天道点') }} <strong>{{ activeTalent.talent_cost || 0 }}</strong></span>
           </div>
         </div>
         <div v-else class="cc-placeholder">{{ $t('请选择天赋。') }}</div>
@@ -108,7 +104,7 @@
 import { ref, computed } from 'vue'
 import { Trash2, Edit, PenLine, Sparkles, Check } from 'lucide-vue-next'
 import { useCharacterCreationStore } from '../../stores/characterCreationStore'
-import type { Talent } from '../../types'
+import type { Talent, TalentEffectKind } from '../../types'
 import CustomCreationModal, { type ModalField } from './CustomCreationModal.vue'
 import AIPromptModal from './AIPromptModal.vue'
 import { toast } from '../../utils/toast'
@@ -155,42 +151,43 @@ const filteredTalents = computed(() => {
 const customTalentFields: ModalField[] = [
   { key: 'name', label: '天赋名称', type: 'text', placeholder: '例如：道心天成' },
   { key: 'description', label: '天赋描述', type: 'textarea', placeholder: '描述此天赋的本质...' },
-  { key: 'talent_cost', label: '天道点消耗', type: 'number', placeholder: '例如：3' },
   { key: 'rarity', label: '稀有度', type: 'number', placeholder: '1-10，数值越高越稀有' },
   {
-    key: 'effects',
-    label: '天赋效果',
-    type: 'dynamic-list',
-    columns: [
-      {
-        key: '类型',
-        placeholder: '效果类型',
-        type: 'select',
-        options: [
-          { value: '属性加成', label: '属性加成' },
-          { value: '技能解锁', label: '技能解锁' },
-          { value: '特殊能力', label: '特殊能力' },
-          { value: '修炼加成', label: '修炼加成' }
-        ]
-      },
-      { key: '目标', placeholder: '目标（如：根骨、悟性）' },
-      { key: '数值', placeholder: '数值（如：+2、+10%）' }
+    key: 'effectKind',
+    label: '判定影响',
+    type: 'select',
+    options: [
+      { value: '', label: '无（纯叙事）' },
+      { value: '升档', label: '升一档' },
+      { value: '降档', label: '降一档' },
+      { value: '免判', label: '免判' },
+      { value: '禁止', label: '禁止' }
     ]
-  }
+  },
+  { key: 'effectTypes', label: '适用判定', type: 'text', placeholder: '用顿号或逗号分隔，如：战斗、修炼' }
 ]
 
 // 自定义天赋数据类型 - 与标准数据格式保持一致
 type CustomTalentData = {
   name: string;
   description: string;
-  talent_cost: number | string;
   rarity: number | string;
-  effects: Array<{
-    类型: string;
-    目标?: string;
-    数值: number | string;
-  }>;
+  effectKind?: string;
+  effectTypes?: string;
 };
+
+/** 把「战斗、修炼」这类输入解析成判定类型数组 */
+function parseEffectTypes(input?: string): string[] {
+  return String(input || '')
+    .split(/[、,，/\s]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function buildTalentEffect(kind?: string, types?: string): Talent['效果'] | undefined {
+  if (!kind) return undefined;
+  return { 类型: kind as TalentEffectKind, 判定: parseEffectTypes(types) };
+}
 
 function validateCustomTalent(data: Partial<CustomTalentData>) {
     const errors: Record<string, string> = {};
@@ -198,14 +195,6 @@ function validateCustomTalent(data: Partial<CustomTalentData>) {
     // 必填字段验证
     if (!data.name?.trim()) errors.name = '天赋名称不可为空';
     if (!data.description?.trim()) errors.description = '天赋描述不可为空';
-
-    // 数值字段验证
-    const talentCost = Number(data.talent_cost);
-    if (data.talent_cost === undefined || data.talent_cost === null || data.talent_cost === '' || isNaN(talentCost)) {
-        errors.talent_cost = '天道点消耗必须填写';
-    } else if (talentCost < 0) {
-        errors.talent_cost = '天道点消耗不能为负数';
-    }
 
     const rarity = Number(data.rarity);
     if (data.rarity !== undefined && data.rarity !== '' && (isNaN(rarity) || rarity < 1 || rarity > 10)) {
@@ -219,25 +208,13 @@ function validateCustomTalent(data: Partial<CustomTalentData>) {
 }
 
 async function handleCustomSubmit(data: CustomTalentData) {
-  // 处理天赋效果数组
-  const effects = Array.isArray(data.effects)
-    ? data.effects
-        .filter(effect => effect.类型 && effect.数值)
-        .map(effect => ({
-          类型: effect.类型,
-          目标: effect.目标 || undefined,
-          数值: Number(effect.数值) || 0
-        }))
-    : [];
-
   // 创建完整的天赋对象
   const newTalent: Talent = {
     id: Date.now(),
     name: data.name,
     description: data.description,
-    talent_cost: Number(data.talent_cost) || 0,
     rarity: Number(data.rarity) || 1,
-    effects: effects.length > 0 ? effects : undefined,
+    效果: buildTalentEffect(data.effectKind, data.effectTypes),
     source: 'local' as const,
   }
 
@@ -304,8 +281,8 @@ async function handleAIPromptSubmit(userPrompt: string) {
       id: Date.now(),
       name: parsedTalent.name || parsedTalent.名称 || '未命名天赋',
       description: parsedTalent.description || parsedTalent.描述 || parsedTalent.说明 || '',
-      talent_cost: parsedTalent.talent_cost || parsedTalent.点数消耗 || 1,
       rarity: parsedTalent.rarity || parsedTalent.稀有度 || 1,
+      效果: parsedTalent.效果 || parsedTalent.effect,
       source: 'local'
     };
 
@@ -341,24 +318,12 @@ async function handleDeleteTalent(id: number) {
 async function handleEditSubmit(data: CustomTalentData) {
   if (!editingTalent.value) return;
 
-  // 处理天赋效果数组
-  const effects = Array.isArray(data.effects)
-    ? data.effects
-        .filter(effect => effect.类型 && effect.数值)
-        .map(effect => ({
-          类型: effect.类型,
-          目标: effect.目标 || undefined,
-          数值: Number(effect.数值) || 0
-        }))
-    : [];
-
   // 创建更新数据对象
   const updateData: Partial<Talent> = {
     name: data.name,
     description: data.description,
-    talent_cost: Number(data.talent_cost) || 0,
     rarity: Number(data.rarity) || 1,
-    effects: effects.length > 0 ? effects : undefined
+    效果: buildTalentEffect(data.effectKind, data.effectTypes)
   };
 
   try {
@@ -382,9 +347,9 @@ const editInitialData = computed(() => {
   return {
     name: editingTalent.value.name,
     description: editingTalent.value.description,
-    talent_cost: editingTalent.value.talent_cost || 0,
     rarity: editingTalent.value.rarity || 1,
-    effects: editingTalent.value.effects || []
+    effectKind: editingTalent.value.效果?.类型 || '',
+    effectTypes: (editingTalent.value.效果?.判定 || []).join('、')
   };
 });
 

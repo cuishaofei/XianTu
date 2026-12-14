@@ -3,7 +3,7 @@
  */
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { getSystemPrompts, PROMPT_CATEGORIES } from './defaultPrompts';
-import { fetchRemotePromptConfig, getPromptWithRemoteOverride, getRemotePromptEnabled } from './promptConfig';
+import { fetchRemotePromptConfig, getPromptWithRemoteOverride, getRemotePromptEnabled, isPromptOutdated } from './promptConfig';
 import type { PromptDefinition } from './defaultPrompts';
 
 interface PromptsDB extends DBSchema {
@@ -59,6 +59,8 @@ function resolvePromptEnabled(key: string, saved: SavedPrompt | undefined, def: 
   if (saved?.enabled === true) return true;
   return def?.defaultEnabled !== false;
 }
+
+const deprecatedLocalWarned = new Set<string>();
 
 class PromptStorage {
   private db: IDBPDatabase<PromptsDB> | null = null;
@@ -223,13 +225,24 @@ class PromptStorage {
       return '';
     }
 
+    const defaultText = defaultContent ?? defaults[key]?.content ?? '';
+
     // 如果有保存且标记为已修改，使用用户自定义内容
     // 否则始终使用最新的默认值（确保代码更新后提示词也更新）
     if (saved?.modified) {
+      // 旧版自定义（判定值/六司/天道点）与当前代码冲突，自动让位默认值
+      const staleSaved = isPromptOutdated(key, saved.content);
+      if (staleSaved && !isPromptOutdated(key, defaultText)) {
+        if (!deprecatedLocalWarned.has(key)) {
+          deprecatedLocalWarned.add(key);
+          console.error(`[提示词诊断] 本地保存的「${key}」仍是旧版（含判定值/六司等已移除概念），已改用默认。可在提示词管理中恢复默认。`);
+        }
+        return defaultText;
+      }
       return saved.content;
     }
 
-    return getPromptWithRemoteOverride(key, defaultContent ?? defaults[key]?.content ?? '');
+    return getPromptWithRemoteOverride(key, defaultText);
   }
 
   async reset(key: string) {

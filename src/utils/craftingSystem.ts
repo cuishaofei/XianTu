@@ -1,4 +1,4 @@
-import type { InnateAttributes, Item, ItemQuality, ThousandDaoSystem } from '@/types/game';
+import type { Item, ItemQuality, ThousandDaoSystem } from '@/types/game';
 import type { QualityType, GradeType } from '@/data/itemQuality';
 
 export type CraftingType = '炼丹' | '炼器';
@@ -35,8 +35,6 @@ export interface CraftingOptions {
 
 export interface CraftingComputationInput {
   materials: Item[];
-  innate: InnateAttributes;
-  post?: Partial<InnateAttributes> | null;
   thousandDao?: ThousandDaoSystem | null;
   options: CraftingOptions;
   rng?: () => number;
@@ -150,32 +148,20 @@ export function computeCrafting(input: CraftingComputationInput): CraftingComput
   const materialQualityScore = getAverageMaterialQualityScore(materials);
   const daoBonusStage = getDaoBonusStage(input.thousandDao ?? null, input.options.type);
 
-  const innate = input.innate;
-  const post = input.post ?? null;
-
-  const comprehension = Number(innate.悟性 ?? 0);
-  const spirituality = Number(innate.灵性 ?? 0);
-  const postComprehension = Number(post?.悟性 ?? 0);
-  const postSpirituality = Number(post?.灵性 ?? 0);
-
   const fireMods = getFireMods(input.options.fire);
   const formationMods = getFormationMods(input.options.formation, input.options.type);
 
-  // 若外部提供（例如AI推演后确认），则以该成功率为准，避免“推演<->最终”不一致
+  // 成功率以 AI 推演结果为准；没有推演结果时取中性值，不再由属性推算
   const override = Number(input.options.overrideSuccessRate);
   const hasOverride = Number.isFinite(override);
 
-  let successRate = hasOverride ? override : 22;
+  let successRate = hasOverride ? override : 50;
   if (!hasOverride) {
-    successRate += (comprehension * 2) + (spirituality * 1.5);
-  }
-  successRate += (postComprehension + postSpirituality) * 0.8;
-  successRate += daoBonusStage * 3;
-  successRate += Math.max(0, materialQualityScore - 1) * 6;
-  successRate += (materials.length - 1) * 1.5;
-  successRate += fireMods.success + formationMods.success;
+    successRate += daoBonusStage * 3;
+    successRate += Math.max(0, materialQualityScore - 1) * 6;
+    successRate += (materials.length - 1) * 1.5;
+    successRate += fireMods.success + formationMods.success;
 
-  if (!hasOverride) {
     const fp = Number(input.options.firePowerPercent);
     if (Number.isFinite(fp)) {
       const p = clampInt(fp, 1, 100);

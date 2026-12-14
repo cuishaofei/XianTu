@@ -18,17 +18,10 @@ export type { WorldMapConfig } from './worldMap';
 export interface AIMetadata {}
 
 // --- 系统与规则（可嵌入提示与限制） ---
-export interface AttributeLimitConfig {
-  先天六司?: {
-    每项上限: number; // 六项单项最大值（默认10）
-  };
-}
-
 export interface SystemConfig extends AIMetadata {
   初始年龄?: number; // 开局年龄，用于自动计算寿命
   开局时间?: GameTime; // 开局游戏时间，用于自动计算寿命
   规则?: {
-    属性上限?: AttributeLimitConfig;
     装备系统?: string;
     品质控制?: string;
   };
@@ -150,30 +143,6 @@ export interface ItemQuality {
 }
 
 
-// --- 先天六司 ---
-
-export interface InnateAttributes {
-  根骨: number;
-  灵性: number;
-  悟性: number;
-  气运: number;
-  魅力: number;
-  心性: number;
-}
-
-/** 英文键名的先天六司，用于组件传参 */
-
-export interface InnateAttributesEnglish {
-  root_bone: number;
-  spirituality: number;
-  comprehension: number;
-  fortune: number;
-  charm: number;
-  temperament: number;
-}
-
-export type AttributeKey = keyof InnateAttributesEnglish;
-
 // --- 物品与背包 ---
 
 /** 装备增幅或功法属性加成 */
@@ -181,7 +150,6 @@ export interface AttributeBonus {
   气血上限?: number;
   灵气上限?: number;
   神识上限?: number;
-  后天六司?: Partial<InnateAttributes>;
   [key: string]: any; // 允许其他动态属性
 }
 
@@ -197,7 +165,6 @@ export interface TechniqueSkill {
 /** 功法效果 */
 export interface TechniqueEffects {
   修炼速度加成?: number;
-  属性加成?: Partial<InnateAttributes & { [key: string]: number }>;
   特殊能力?: string[];
 }
 
@@ -553,7 +520,6 @@ export interface EquipmentSlot {
     气血上限?: number;
     灵气上限?: number;
     神识上限?: number;
-    后天六司?: Partial<InnateAttributes>;
   };
   耐久度?: ValuePair<number>;
   品质?: ItemQuality;
@@ -994,7 +960,6 @@ export interface NpcProfile {
   境界: Realm;
   灵根: CharacterBaseInfo['灵根'];
   天赋: CharacterBaseInfo['天赋']; // 天赋列表
-  先天六司: InnateAttributes; // NPC只有一个六司字段，不分先天/最终
 
   // === 核心数值（整合为属性对象）===
   属性: {
@@ -1132,8 +1097,6 @@ export interface CharacterBaseInfo extends AIMetadata {
   出生: Origin | string;
   灵根: SpiritRoot | string;
   天赋: Talent[];
-  先天六司: InnateAttributes;
-  后天六司: InnateAttributes; // 后天获得的六司加成（装备、大道等），开局默认全为0
   创建时间?: string; // 添加创建时间字段
   描述?: string; // 添加描述字段
   外貌描述?: string;
@@ -1223,25 +1186,6 @@ export type Location = WorldLocation;
 
 // --- 修炼速度系统 ---
 
-/** 修炼速度影响因子 */
-export interface CultivationSpeedFactors {
-  灵气浓度系数: number;    // 0.1 - 2.0，基于位置灵气浓度(1-100)
-  先天六司系数: number;    // 0.5 - 2.0，基于先天六司综合值
-  后天六司系数: number;    // 0.0 - 0.6，基于后天六司综合值（额外加成）
-  状态效果系数: number;    // 0.5 - 2.0，基于buff/debuff
-  功法加成系数: number;    // 0.0 - 1.0，基于当前修炼功法
-  环境加成系数: number;    // 0.0 - 0.5，洞府、宗门福地等
-}
-
-/** 修炼速度计算结果 */
-export interface CultivationSpeedResult {
-  基础速度: number;        // 每回合基础修为增加
-  综合系数: number;        // 所有因子的综合乘数
-  最终速度: number;        // 基础速度 * 综合系数
-  预计突破时间: string;    // 预计到达下一阶段的游戏时间
-  因子详情: CultivationSpeedFactors;
-}
-
 /** 境界突破时间标准（游戏时间） */
 export interface RealmBreakthroughTime {
   境界名称: string;
@@ -1254,43 +1198,6 @@ export interface RealmBreakthroughTime {
   标准时间?: string;       // 如 "5年"
   最长时间?: string;       // 如 "20年"
   突破难度?: '简单' | '普通' | '困难' | '极难' | '逆天';
-}
-
-// --- 六司系统约束 ---
-
-/** 六司约束配置 */
-export interface SixSiConstraints {
-  先天六司: {
-    每项上限: 10;          // 固定值，不可修改
-    总分上限: 60;          // 6项 × 10
-    对加成权重: 0.7;       // 占总加成的70%
-  };
-  后天六司: {
-    每项上限: 20;          // 单项最大值
-    单次增加上限: 3;       // 每次最多增加1-3点（极稀有机缘可达5点）
-    单次减少上限: 5;       // 每次最多减少1-5点（惩罚）
-    对加成权重: 0.3;       // 占总加成的30%
-    获取方式: string[];    // ['装备', '天赋', '丹药', '机缘', '大道感悟']
-  };
-}
-
-/** 六司加成结果 */
-export interface SixSiBonus {
-  修炼速度加成: number;    // 百分比 0-100
-  战斗力加成: number;      // 百分比 0-100
-  感知范围加成: number;    // 百分比 0-100
-  交际能力加成: number;    // 百分比 0-100
-  机缘概率加成: number;    // 百分比 0-100
-}
-
-/** 六司权重配置 */
-export interface SixSiWeights {
-  根骨: number;
-  灵性: number;
-  悟性: number;
-  心性: number;
-  气运: number;
-  魅力: number;
 }
 
 // --- 炼器/炼丹系统 ---

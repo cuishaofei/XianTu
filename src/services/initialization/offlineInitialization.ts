@@ -16,14 +16,8 @@ export async function initializeCharacterOffline(
 ): Promise<SaveData> {
   console.log('[离线初始化] 开始执行本地角色创建...');
 
-  // 确保后天六司存在，开局默认全为0
-  if (!baseInfo.后天六司) {
-    baseInfo.后天六司 = { 根骨: 0, 灵性: 0, 悟性: 0, 气运: 0, 魅力: 0, 心性: 0 };
-    console.log('[离线初始化] 初始化后天六司为全0');
-  }
-
-  // 1) 计算基础属性
-  const playerStatus: PlayerStatus = calculateInitialAttributes(baseInfo, age);
+  // 1) 计算基础属性（离线模式无 AI，直接用凡人基准）
+  const playerStatus: PlayerStatus = calculateInitialAttributes(age);
 
   // 2) 设置一个合理的默认位置（离线模式临时位置，会被AI初始化覆盖）
   playerStatus.位置 = {
@@ -116,9 +110,7 @@ export async function initializeCharacterOffline(
     },
     系统: {
       配置: {
-        规则: { 属性上限: { 先天六司: { 每项上限: 10 } } },
         提示: [
-          '系统规则：先天六司每项上限为10（NPC同样适用），如超限需裁剪至上限。',
           '系统会根据时间自动计算当前年龄，无需手动更新寿命.当前字段。',
         ],
       } as any,

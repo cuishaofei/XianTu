@@ -186,14 +186,6 @@ export function validateAndRepairNpcProfile(npcData: unknown, gameTime?: GameTim
       repairedNpc.灵根 = '五行杂灵根';
     }
 
-    try {
-      if (!repairedNpc.先天六司 || typeof repairedNpc.先天六司 !== 'object') {
-        repairedNpc.先天六司 = { 根骨: 5, 灵性: 5, 悟性: 5, 气运: 5, 魅力: 5, 心性: 5 };
-      }
-    } catch (e) {
-      repairedNpc.先天六司 = { 根骨: 5, 灵性: 5, 悟性: 5, 气运: 5, 魅力: 5, 心性: 5 };
-    }
-
     // 3. 结构检查与修复 (境界) - 防御性处理
     try {
       if (typeof repairedNpc.境界 !== 'object' || repairedNpc.境界 === null) {

@@ -466,17 +466,6 @@ const handleCreationComplete = async (rawPayload: CharacterCreationPayload) => {
         personaName = rawPayload.characterName || '无名道友';
       }
 
-      const convertedAttributes = rawPayload.baseAttributes ? {
-        根骨: rawPayload.baseAttributes.root_bone ?? 0,
-        灵性: rawPayload.baseAttributes.spirituality ?? 0,
-        悟性: rawPayload.baseAttributes.comprehension ?? 0,
-        气运: rawPayload.baseAttributes.fortune ?? 0,
-        魅力: rawPayload.baseAttributes.charm ?? 0,
-        心性: rawPayload.baseAttributes.temperament ?? 0
-      } : {
-        根骨: 0, 灵性: 0, 悟性: 0, 气运: 0, 魅力: 0, 心性: 0
-      };
-
       const baseInfo: CharacterBaseInfo = {
         名字: personaName, // 使用从酒馆获取的Persona名字
         性别: (rawPayload.gender === '女' || rawPayload.gender === '其他' ? rawPayload.gender : '男') as '男' | '女' | '其他',
@@ -490,18 +479,9 @@ const handleCreationComplete = async (rawPayload: CharacterCreationPayload) => {
           id: t.id,
           name: t.name,
           description: t.description || '',
-          talent_cost: t.talent_cost,
-          rarity: t.rarity
-        })) || []) as Talent[],
-        先天六司: convertedAttributes,
-        后天六司: {
-          根骨: 0,
-          灵性: 0,
-          悟性: 0,
-          气运: 0,
-          魅力: 0,
-          心性: 0,
-        }
+          rarity: t.rarity,
+          效果: t.效果
+        })) || []) as Talent[]
       };
 
       const creationPayload = {

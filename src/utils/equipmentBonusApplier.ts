@@ -26,7 +26,7 @@ function resolveCharacterTarget(saveData: SaveData): { character: any } {
   const anySave = saveData as any;
   if (anySave.角色?.身份 && typeof anySave.角色.身份 === 'object') return { character: anySave.角色.身份 };
   anySave.角色 = anySave.角色 && typeof anySave.角色 === 'object' ? anySave.角色 : {};
-  anySave.角色.身份 = { 后天六司: { 根骨: 0, 灵性: 0, 悟性: 0, 气运: 0, 魅力: 0, 心性: 0 } };
+  anySave.角色.身份 = {};
   return { character: anySave.角色.身份 };
 }
 
@@ -79,20 +79,6 @@ export function applyEquipmentBonus(saveData: SaveData, equipmentItemId: string)
       const new上限 = current神识.上限 + bonus.神识上限;
       set(attributes, '神识.上限', new上限);
       console.log(`[装备增幅] 神识上限: ${current神识.上限} -> ${new上限} (+${bonus.神识上限})`);
-    }
-
-    // 应用后天六司加成
-    if (bonus.后天六司) {
-      const 后天六司属性 = ['根骨', '灵性', '悟性', '气运', '魅力', '心性'] as const;
-      后天六司属性.forEach(attr => {
-        const bonusValue = bonus.后天六司?.[attr as keyof typeof bonus.后天六司];
-        if (bonusValue && typeof bonusValue === 'number') {
-          const currentValue = get(character, `后天六司.${attr}`, 0);
-          const newValue = currentValue + bonusValue;
-          set(character, `后天六司.${attr}`, newValue);
-          console.log(`[装备增幅] 后天六司.${attr}: ${currentValue} -> ${newValue} (+${bonusValue})`);
-        }
-      });
     }
 
     console.log(`[装备增幅] ✅ 成功应用装备 ${item.名称} 的属性加成`);
@@ -173,93 +159,10 @@ export function removeEquipmentBonus(saveData: SaveData, equipmentItemId: string
       console.log(`[装备增幅] 神识上限: ${current神识.上限} -> ${new上限} (-${bonus.神识上限})`);
     }
 
-    // 移除后天六司加成
-    if (bonus.后天六司) {
-      const 后天六司属性 = ['根骨', '灵性', '悟性', '气运', '魅力', '心性'] as const;
-      后天六司属性.forEach(attr => {
-        const bonusValue = bonus.后天六司?.[attr as keyof typeof bonus.后天六司];
-        if (bonusValue && typeof bonusValue === 'number') {
-          const currentValue = get(character, `后天六司.${attr}`, 0);
-          const newValue = Math.max(0, currentValue - bonusValue);
-          set(character, `后天六司.${attr}`, newValue);
-          console.log(`[装备增幅] 后天六司.${attr}: ${currentValue} -> ${newValue} (-${bonusValue})`);
-        }
-      });
-    }
-
     console.log(`[装备增幅] ✅ 成功移除装备 ${item.名称} 的属性加成`);
     return true;
   } catch (error) {
     console.error(`[装备增幅] 移除装备加成失败:`, error);
     return false;
-  }
-}
-
-/**
- * 重新计算所有装备的属性加成
- * 用于修复数据不一致的情况
- * @param saveData 存档数据
- */
-export function recalculateAllEquipmentBonuses(saveData: SaveData): void {
-  console.log('[装备增幅] 开始重新计算所有装备的属性加成...');
-
-  try {
-    const { character } = resolveCharacterTarget(saveData);
-
-    // 1. 重置后天六司为0（清除所有装备加成）
-    const emptyBonuses = { 根骨: 0, 灵性: 0, 悟性: 0, 气运: 0, 魅力: 0, 心性: 0 };
-    character.后天六司 = { ...emptyBonuses };
-
-    console.log('[装备增幅] 已重置后天六司为0');
-
-    // 2. 遍历装备槽位中的所有装备（V3：saveData.角色.装备 / saveData.角色.背包）
-    const equipmentSlots = ((saveData as any).角色?.装备 ?? {}) as Record<string, unknown>;
-    const inventory = (saveData as any).角色?.背包;
-    if (!equipmentSlots || !inventory?.物品) {
-      console.log('[装备增幅] 没有装备数据或背包数据');
-      return;
-    }
-
-    const totalBonuses = {
-      根骨: 0,
-      灵性: 0,
-      悟性: 0,
-      气运: 0,
-      魅力: 0,
-      心性: 0
-    };
-
-    // 3. 累加所有已装备的装备加成
-    Object.entries(equipmentSlots).forEach(([slot, slotValue]) => {
-      const itemId =
-        typeof slotValue === 'string'
-          ? slotValue
-          : typeof slotValue === 'object' && slotValue !== null && '物品ID' in slotValue
-            ? String((slotValue as any).物品ID || '')
-            : '';
-      if (!itemId) return;
-
-      const item = inventory.物品[itemId];
-      if (!item || item.类型 !== '装备') return;
-
-      const bonus = item.装备增幅;
-      if (!bonus || !bonus.后天六司) return;
-
-      console.log(`[装备增幅] 处理装备 ${item.名称} (${slot}):`, bonus.后天六司);
-
-      // 累加后天六司加成
-      Object.entries(bonus.后天六司).forEach(([attr, value]) => {
-        if (attr in totalBonuses && typeof value === 'number') {
-          totalBonuses[attr as keyof typeof totalBonuses] += value;
-        }
-      });
-    });
-
-    // 4. 应用累加后的加成（V3：角色.身份.后天六司）
-    character.后天六司 = totalBonuses;
-
-    console.log('[装备增幅] ✅ 重新计算完成，最终后天六司:', totalBonuses);
-  } catch (error) {
-    console.error('[装备增幅] 重新计算失败:', error);
   }
 }

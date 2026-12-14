@@ -33,7 +33,6 @@ import {
   CULTIVATION_PRACTICE_RULES,
   DAO_COMPREHENSION_RULES,
   CULTIVATION_SPEED_RULES,
-  SIX_SI_ACQUISITION_RULES,
   SECT_DYNAMIC_GENERATION_RULES,
   COMBAT_TURN_BASED_RULES,
   NPC_RULES,
@@ -43,9 +42,9 @@ import {
   CULTIVATION_DETAIL_RULES
 } from '@/utils/prompts/definitions/businessRules';
 // 文本格式
-import { TEXT_FORMAT_MARKERS, DICE_ROLLING_RULES, COMBAT_DAMAGE_RULES, NAMING_CONVENTIONS } from '@/utils/prompts/definitions/textFormats';
+import { TEXT_FORMAT_MARKERS, JUDGEMENT_RULES, NAMING_CONVENTIONS } from '@/utils/prompts/definitions/textFormats';
 // 世界标准
-import { REALM_ATTRIBUTE_STANDARDS, QUALITY_SYSTEM, REPUTATION_GUIDE } from '@/utils/prompts/definitions/worldStandards';
+import { WORLD_SCALE_STANDARDS, QUALITY_SYSTEM, REPUTATION_GUIDE } from '@/utils/prompts/definitions/worldStandards';
 import { ACTION_OPTIONS_RULES } from '@/utils/prompts/definitions/actionOptions';
 import { EVENT_SYSTEM_RULES } from '@/utils/prompts/definitions/eventSystemRules';
 import { PLAYER_PERSONALITY_RULES } from '@/utils/prompts/definitions/playerPersonality';
@@ -129,7 +128,6 @@ const EXTENDED_BUSINESS_RULES = [
   CULTIVATION_PRACTICE_RULES,
   CULTIVATION_SPEED_RULES,
   DAO_COMPREHENSION_RULES,
-  SIX_SI_ACQUISITION_RULES,
   NPC_RELATION_NETWORK_RULES,
   NPC_RELATION_COMMANDS,
   NPC_FACTION_RULES,
@@ -137,10 +135,10 @@ const EXTENDED_BUSINESS_RULES = [
 ].join('\n\n');
 
 // 合并文本格式规范
-const TEXT_FORMAT_RULES = [TEXT_FORMAT_MARKERS, DICE_ROLLING_RULES, COMBAT_DAMAGE_RULES, NAMING_CONVENTIONS].join('\n\n');
+const TEXT_FORMAT_RULES = [TEXT_FORMAT_MARKERS, JUDGEMENT_RULES, NAMING_CONVENTIONS].join('\n\n');
 
 // 合并世界观标准
-const WORLD_STANDARDS = [REALM_ATTRIBUTE_STANDARDS, QUALITY_SYSTEM, REPUTATION_GUIDE].join('\n\n');
+const WORLD_STANDARDS = [WORLD_SCALE_STANDARDS, QUALITY_SYSTEM, REPUTATION_GUIDE].join('\n\n');
 
 // ==================== 分步生成 / 总结 / 事件 / 润色 提示词正文 ====================
 
@@ -162,12 +160,13 @@ const SPLIT_GENERATION_STEP1_PROMPT = `
 5. 结尾留钩子，停在需要玩家回应的地方
 
 ## 判定
-战斗/修炼/突破/炼制/探索/社交/逃跑等场景必须判定，格式与数值见后文[判定系统]：
-〔类型:结果,判定值:X,难度:Y,基础:B,幸运:±L,环境:±E,状态:±S〕
-- ✅ 〔修炼:成功,判定值:37,难度:30,基础:30,幸运:+5,环境:+2,状态:0〕（37=30+5+2+0；普通难度等于基础，不要写死35）
+战斗/修炼/突破/炼制/探索/社交/逃跑等场景必须判定，格式见后文[判定系统]：
+〔类型:难度·结果,依据:短语〕
+- ✅ 〔修炼:简单·成功,依据:本境界日常打坐,洞府灵气充沛〕
+- ❌ 〔修炼:成功〕（缺难度档与依据；判定里不写任何数值）
 - ❌ 【当前状态】气血：95/100（【】只能写环境）
 - ❌ 单独一行"系统提示：……"
-战斗中每次攻防都判定，结果决定伤害与后果（大失败≈重伤，大成功≈重创对手）
+先定难度档，再定结果，最后写依据；战斗中每次攻防都判定，结果决定伤害与后果
 
 ## 禁止
 - 输出 text 以外的字段（mid_term_memory / tavern_commands / action_options）
@@ -205,7 +204,7 @@ const SPLIT_GENERATION_STEP2_PROMPT = `
 □ 功法熟练 → add 角色.功法.功法进度.{功法ID}.熟练度；解锁技能 → push 角色.功法.功法进度.{功法ID}.已解锁技能
 □ 悟道 → add 角色.大道.大道列表.{道名}.当前经验；首次领悟 → set 完整DaoData；升阶 → add 当前阶段 1
 □ 小阶段突破 → set 角色.属性.境界.阶段（初期/中期/后期/圆满/极境）
-□ 大境界突破 → set 角色.属性.境界.名称（凡人/练气/筑基/金丹/元婴/化神/炼虚/合体/渡劫）+ 阶段重置为"初期" + 按[境界属性标准]更新气血/灵气/神识/寿命上限
+□ 大境界突破 → set 角色.属性.境界.名称（凡人/练气/筑基/金丹/元婴/化神/炼虚/合体/渡劫）+ 阶段重置为"初期" + 同步重设气血/灵气/神识/寿命上限（与境界相称，自行给值）
 □ 渡劫（必须跨多回合）：开始时 push 角色.效果"渡劫中"；每道天雷 add 气血/灵气.当前(负)；成败都 push 社交.事件.事件记录
 
 ### 战斗与消耗（所有参与者都要更新）
@@ -387,7 +386,7 @@ export function getSystemPrompts(): Record<string, PromptDefinition> {
       name: '2.5 扩展规则',
       content: EXTENDED_BUSINESS_RULES,
       category: 'coreRequest',
-      description: '宗门、修炼速度、六司、NPC关系网、经济定价（默认关闭，开启后每次请求约多 3 千字）',
+      description: '宗门、修炼节奏、大道感悟、NPC关系网、经济定价（默认关闭，开启后每次请求约多 3 千字）',
       order: 2.5,
       weight: 5,
       defaultEnabled: false
@@ -404,7 +403,7 @@ export function getSystemPrompts(): Record<string, PromptDefinition> {
       name: '4. 文本格式',
       content: TEXT_FORMAT_RULES,
       category: 'coreRequest',
-      description: '判定、伤害、命名',
+      description: '判定、命名',
       order: 4,
       weight: 10
     },
@@ -412,7 +411,7 @@ export function getSystemPrompts(): Record<string, PromptDefinition> {
       name: '5. 世界标准',
       content: WORLD_STANDARDS,
       category: 'coreRequest',
-      description: '境界属性、品质',
+      description: '世界尺度、品质、声望',
       order: 5,
       weight: 7
     },

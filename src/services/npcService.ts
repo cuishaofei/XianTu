@@ -190,7 +190,6 @@ export async function exportNpcToWorldbook(npc: NpcProfile) {
   if (Array.isArray(npc.天赋) && npc.天赋.length) {
     lines.push('', '**天赋能力**', ...npc.天赋.map((t) => `- ${nameOf(t)}${descOf(t) ? `：${descOf(t)}` : ''}`));
   }
-  if (npc.先天六司) lines.push('', '**先天六司**', ...Object.entries(npc.先天六司).map(([k, v]) => `- ${k}：${v || 0}`));
   const bottom = Array.isArray(npc.人格底线) ? npc.人格底线 : npc.人格底线 ? [npc.人格底线] : [];
   if (bottom.length) lines.push('', '**人格底线**', ...bottom.map((b) => `- ${b}`));
   lines.push('', '**当前状态（实时）**');
