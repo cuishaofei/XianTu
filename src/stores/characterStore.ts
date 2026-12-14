@@ -659,7 +659,7 @@ export const useCharacterStore = defineStore('characterV3', () => {
       let initialSaveData: SaveData | null = null;
       try {
         console.log('[角色商店] 调用initializeCharacter,参数:', { charId, baseInfo: authoritativeBaseInfo, world: world.name, age, useStreaming: creationStore.useStreamingStart, generateMode: creationStore.generateMode, splitResponseGeneration: creationStore.splitResponseGeneration });
-        initialSaveData = await initializeCharacter(charId, authoritativeBaseInfo, world, age, creationStore.useStreamingStart, creationStore.generateMode, creationStore.splitResponseGeneration);
+        initialSaveData = await initializeCharacter(charId, authoritativeBaseInfo, world, age, creationStore.useStreamingStart, creationStore.generateMode, creationStore.splitResponseGeneration, mode);
         console.log('[角色商店] ✅ initializeCharacter返回成功,数据有效:', !!initialSaveData);
       } catch (e) {
         console.error('[角色商店] ❌ initializeCharacter失败:', e);

@@ -419,7 +419,7 @@ const closePanel = () => {
 const density = ref<MapDensity>('normal');
 const initialize = async () => {
   try {
-    await gen.initializeMap(density.value);
+    if (!await gen.initializeMap(density.value)) return;
     renderData(true);
     toast.success('地图初始化完成');
   } catch (e) {

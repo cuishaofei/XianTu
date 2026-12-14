@@ -32,15 +32,13 @@ const CHARACTER_STRUCTURE = `
 
 `
 
-/** 酒馆端专属：玩家法身结构（网页版整块不发送，避免按行过滤残留半截字段） */
-const TAVERN_BODY_STRUCTURE = `
-[角色.身体](酒馆端法身,NSFW敏感字段需nsfwMode=true)
+const APPEARANCE_STRUCTURE = `
+[角色.身体](玩家法身)
 基础体格:身高:num(cm),体重:num(kg),体脂率?:num(%),三围:{胸围:num,腰围:num,臀围:num}
 外观细节:肤色?:str,发色?:str,瞳色?:str,纹身与印记?:[str],穿刺?:[str]
-敏感字段(仅NSFW):胸部描述?:str,私处描述?:str,生殖器描述?:str,敏感点?:[str],开发度?:{部位名:num[0-100]}
 扩展:其它?:{任意键:任意值};罩杯?:str;仪容?:Splendor
 
-[Splendor 仪容](酒馆端风华。路径:社交.关系.{NPC名}.仪容 与 角色.身体.仪容。网页端不要生成)
+[Splendor 仪容](路径:社交.关系.{NPC名}.仪容 与 角色.身体.仪容)
 品题:str(四字品评,贴合此人,禁止人人写成"国色天香");评分:num[0-100];概述:str(40字内,一眼能认出的印象)
 眉眼/发型/面部/感官:str(各一句可见特征)
 三围?:{胸围,腰围,臀围}(cm。玩家已写在角色.身体.三围时,仪容里可省略)
@@ -48,8 +46,10 @@ const TAVERN_BODY_STRUCTURE = `
 气质:{清纯,妖媚,性感,端庄,冷艳,灵动}各num[0-100],六项必须拉开差距,禁止全满或全同
 衣着:[str](身上1-4件);穿搭:str;身材体态:str
 新NPC建档、玩家开局都要写。换装或容貌变化时 set 更新对应字段。
-性行为、敏感与开发只写私密信息或角色.身体的敏感字段,不写进仪容。
+仪容只记录可见的容貌、体态、衣着和气质。
 `
+
+const BODY_SENSITIVE_STRUCTURE = `敏感字段(仅NSFW,路径:角色.身体):胸部描述?:str,私处描述?:str,生殖器描述?:str,敏感点?:[str],开发度?:{部位名:num[0-100]}`;
 
 const DAO_STRUCTURE = `
 [大道数据](路径:角色.大道,可改)
@@ -218,7 +218,14 @@ export function stripNsfwContent(input: string): string {
     .trim();
 }
 
-export function getSaveDataStructureForEnv(isTavern: boolean): string {
-  if (isTavern) return `${SAVE_DATA_STRUCTURE}\n\n${TAVERN_BODY_STRUCTURE.trim()}`;
-  return stripNsfwContent(SAVE_DATA_STRUCTURE);
+export function filterProfilePrompt(input: string, appearance: boolean, nsfwMode: boolean): string {
+  if (!appearance) return stripNsfwContent(input);
+  if (nsfwMode) return input;
+  return input.split('\n').filter((line) => !/nsfw|私密信息|身体部位开发|敏感字段|privacy/i.test(line)).join('\n').trim();
+}
+
+export function getSaveDataStructureForEnv(appearance: boolean, nsfwMode = appearance, playerSensitive = nsfwMode): string {
+  const structure = filterProfilePrompt(SAVE_DATA_STRUCTURE, appearance, nsfwMode);
+  if (!appearance) return structure;
+  return [structure, APPEARANCE_STRUCTURE.trim(), playerSensitive ? BODY_SENSITIVE_STRUCTURE : ''].filter(Boolean).join('\n\n');
 }

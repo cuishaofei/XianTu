@@ -8,9 +8,10 @@ import type { RegionMap } from '@/types/gameMap';
 import { useGameStateStore } from '@/stores/gameStateStore';
 import { EnhancedWorldGenerator, generateRealmMap } from '@/utils/worldGeneration/enhancedWorldGenerator';
 import { generateRegionMap, type RegionNpcLocationHint } from '@/utils/worldGeneration/regionMapGenerator';
-import { buildHehuanSaintess, HEHUAN_NPC_NAME } from '@/data/easterEggNpcs';
+import { useCharacterStore } from '@/stores/characterStore';
+import { createHehuanEasterEggNpc, HEHUAN_EASTER_EGG_CHANCE } from '@/services/initialization/hehuanEasterEgg';
 import { realmRank } from '@/utils/realmOrder';
-import { isTavernEnv } from '@/utils/tavern';
+import { getCharacterProfileSettings, supportsCharacterProfiles } from '@/utils/nsfw';
 import { num, parseLocationPath, type WorldMapData } from './useWorldMapData';
 
 export type MapDensity = 'sparse' | 'normal' | 'dense';
@@ -42,36 +43,55 @@ const sameRealm = (a: string, b: string) => {
 
 export function useMapGeneration(data: WorldMapData) {
   const gs = useGameStateStore();
+  const characters = useCharacterStore();
   const busy = ref<'' | 'init' | 'append' | 'realm' | 'region'>('');
   const status = ref('');
 
-  /** 酒馆环境 30% 概率触发合欢宗彩蛋，附带一位人物 */
-  const addEasterEggNpc = (factions: any[]) => {
-    const sect = factions.find((f) => String(f?.名称 || f?.name || '').includes('合欢'));
-    const sectName = sect?.名称 || sect?.name || '合欢宗';
-    const rel = gs.relationships || {};
-    if (rel[HEHUAN_NPC_NAME]) return;
-    gs.updateState('relationships', { ...rel, [HEHUAN_NPC_NAME]: buildHehuanSaintess(sectName, gs.gameTime) });
+  const rollHehuanEasterEgg = () =>
+    supportsCharacterProfiles(characters.activeCharacterProfile?.模式) && Math.random() < HEHUAN_EASTER_EGG_CHANCE;
+
+  const addEasterEggNpc = (factions: WorldInfo['势力信息']) => {
+    const relationships = gs.relationships || {};
+    const settings = getCharacterProfileSettings(characters.activeCharacterProfile?.模式);
+    const npc = createHehuanEasterEggNpc(factions, relationships, gs.gameTime, settings);
+    if (npc) {
+      gs.relationships = { ...relationships, [npc.名字]: npc };
+      console.info('[合欢宗彩蛋] 地图生成已加入灰夫人');
+    }
   };
 
-  const mapConfigOf = (wi: any) =>
+  const captureMapTarget = () => {
+    const active = characters.rootState.当前激活存档;
+    const characterId = active?.角色ID;
+    const slot = active?.存档槽位;
+    const layered = data.realmMapEnabled.value;
+    const realm = data.currentRealmKey.value;
+    return () => {
+      const current = characters.rootState.当前激活存档;
+      return current?.角色ID === characterId && current?.存档槽位 === slot
+        && layered === data.realmMapEnabled.value && realm === data.currentRealmKey.value;
+    };
+  };
+
+  const mapConfigOf = (wi: WorldInfo) =>
     wi?.地图配置 || { width: data.mapRenderConfig.value.width, height: data.mapRenderConfig.value.height, minLng: 0, maxLng: data.mapRenderConfig.value.width, minLat: 0, maxLat: data.mapRenderConfig.value.height };
 
   /** 初始化：按大陆数与密度生成势力与地点（保留大陆信息） */
-  const initializeMap = async (density: MapDensity) => {
+  const initializeMap = async (density: MapDensity): Promise<boolean> => {
     const wi = data.getCurrentWorldInfo();
     if (!wi) throw new Error('未找到世界信息');
+    const onOriginalMap = captureMapTarget();
     busy.value = 'init';
     status.value = '开始生成地图内容…';
     try {
-      const continents = (wi as any).大陆信息?.length || 3;
+      const continents = wi.大陆信息?.length || 3;
       const mul = DENSITY_MUL[density];
       const locationCount = Math.max(6, Math.round(continents * 4 * mul));
-      const egg = isTavernEnv() && Math.random() < 0.3;
+      const egg = rollHehuanEasterEgg();
       const result = await new EnhancedWorldGenerator({
-        worldName: (wi as any).世界名称,
-        worldBackground: (wi as any).世界背景,
-        worldEra: (wi as any).世界纪元 || '修真盛世',
+        worldName: wi.世界名称,
+        worldBackground: wi.世界背景,
+        worldEra: wi.世界纪元 || '修真盛世',
         factionCount: Math.max(3, Math.round(continents * 2 * mul)),
         locationCount,
         secretRealmsCount: Math.max(2, Math.round(locationCount * 0.25)),
@@ -80,14 +100,19 @@ export function useMapGeneration(data: WorldMapData) {
         maxRetries: 3,
         retryDelay: 1000,
         enableHehuanEasterEgg: egg,
+        shouldAbort: () => !onOriginalMap(),
         onStreamChunk: (chunk: string) => {
           status.value = chunk;
         },
-      } as any).generateValidatedWorld();
+      }).generateValidatedWorld();
+      if (!onOriginalMap()) return false;
       if (!result.success || !result.worldInfo) throw new Error(result.errors?.join('，') || '生成失败');
-      const factions = result.worldInfo.势力信息 || [];
-      if (!data.saveCurrentWorldInfo({ ...(wi as any), 势力信息: factions, 地点信息: result.worldInfo.地点信息 || [] })) return;
+      const { 势力信息: factions, 地点信息: locations } = result.worldInfo;
+      if (!factions.length || !locations.length) throw new Error('地图初始化需要可用的势力与地点数据');
+      if (!data.saveCurrentWorldInfo({ ...wi, 势力信息: factions, 地点信息: locations })) return false;
       if (egg) addEasterEggNpc(factions);
+      await characters.saveCurrentGame();
+      return onOriginalMap();
     } finally {
       busy.value = '';
       status.value = '';
@@ -99,9 +124,10 @@ export function useMapGeneration(data: WorldMapData) {
     const wi = data.getCurrentWorldInfo() as any;
     if (!wi) throw new Error('未找到世界信息');
     if (!opt.locations && !opt.factions) throw new Error('请至少选择一种生成类型');
+    const onOriginalMap = captureMapTarget();
     busy.value = 'append';
     try {
-      const egg = opt.factions && isTavernEnv() && Math.random() < 0.3;
+      const egg = opt.factions && rollHehuanEasterEgg();
       const result = await new EnhancedWorldGenerator({
         worldName: wi.世界名称,
         worldBackground: wi.世界背景,
@@ -114,15 +140,18 @@ export function useMapGeneration(data: WorldMapData) {
         maxRetries: 2,
         retryDelay: 500,
         enableHehuanEasterEgg: egg,
+        shouldAbort: () => !onOriginalMap(),
         existingFactions: (wi.势力信息 || []).map((f: any) => ({ 名称: f.名称 || f.name, 位置: f.位置 || f.location, 势力范围: f.势力范围 || f.territory })),
         existingLocations: (wi.地点信息 || []).map((l: any) => ({ 名称: l.名称 || l.name, coordinates: l.coordinates || l.坐标 })),
       } as any).generateValidatedWorld();
+      if (!onOriginalMap()) return null;
       if (!result.success || !result.worldInfo) throw new Error(result.errors?.join('，') || '生成失败');
       const nf = result.worldInfo.势力信息 || [];
       const nl = result.worldInfo.地点信息 || [];
       if (!data.saveCurrentWorldInfo({ ...wi, 势力信息: [...(wi.势力信息 || []), ...nf], 地点信息: [...(wi.地点信息 || []), ...nl] })) return null;
       if (egg) addEasterEggNpc(nf);
-      return { factions: nf.length, locations: nl.length };
+      await characters.saveCurrentGame();
+      return onOriginalMap() ? { factions: nf.length, locations: nl.length } : null;
     } finally {
       busy.value = '';
     }

@@ -138,7 +138,7 @@
     <div v-if="showAPIModal" class="settings-modal-overlay" @click.self="showAPIModal = false">
       <div class="settings-modal-content settings-panel-modal api-panel-modal">
         <div class="settings-modal-body">
-          <APIManagementPanel closable @close="showAPIModal = false" />
+          <APIManagementPanel closable :local-profiles="localProfileSettingsAvailable" @close="showAPIModal = false" />
         </div>
       </div>
     </div>
@@ -327,6 +327,13 @@ const switchView = (viewName: ViewName) => {
 // --- Pinia Stores ---
 const creationStore = useCharacterCreationStore();
 const characterStore = useCharacterStore();
+const localProfileSettingsAvailable = computed(() => {
+  if (route.name === 'CharacterCreation') return creationStore.mode === 'single';
+  if (route.matched.some((record) => record.name === 'Game')) {
+    return characterStore.activeCharacterProfile?.模式 === '单机';
+  }
+  return route.name === 'ModeSelection';
+});
 const uiStore = useUIStore();
 const gameStateStore = useGameStateStore();
 

@@ -531,6 +531,6 @@ export function getSystemPrompts(): Record<string, PromptDefinition> {
  * @param key 提示词键名
  * @returns 提示词内容（用户自定义 > 默认）
  */
-export async function getPrompt(key: string): Promise<string> {
-  return await promptStorage.get(key);
+export async function getPrompt(key: string, defaultContent?: string): Promise<string> {
+  return await promptStorage.get(key, defaultContent);
 }

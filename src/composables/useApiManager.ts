@@ -1,11 +1,12 @@
 /**
  * API 管理：生成方式设置（流式 / 分步 / 重试 / 成人内容）、连接测试、模型列表、增改删与同步默认 API。
  */
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useCharacterStore } from '@/stores/characterStore';
 import { useAPIManagementStore, type APIConfig, type APIUsageType } from '@/stores/apiManagementStore';
 import { aiService, API_PROVIDER_PRESETS, type APIProvider } from '@/services/aiService';
 import { useUIStore } from '@/stores/uiStore';
-import { getNsfwSettingsFromStorage, type NsfwGenderFilter } from '@/utils/nsfw';
+import { getNsfwSettingsFromStorage, saveNsfwSettings, type NsfwGenderFilter } from '@/utils/nsfw';
 import { isTavernEnv } from '@/utils/tavern';
 import { AUX_FUNCTIONS, FUNCTION_NAMES, JSON_CAPABLE, isEmbeddingProvider, isImageProvider } from '@/data/apiProviders';
 import { narrativeRagService } from '@/services/narrativeRagService';
@@ -32,6 +33,8 @@ export function useApiManager() {
   const ui = useUIStore();
 
   const inTavern = ref(isTavernEnv());
+  const characters = useCharacterStore();
+  const showNsfwSettings = computed(() => inTavern.value || characters.activeCharacterProfile?.模式 === '单机');
   const streaming = ref(true);
   const split = ref(false);
   const retry = ref(1);
@@ -65,7 +68,14 @@ export function useApiManager() {
     saveGameSettings({ retryCount: n });
     aiService.saveConfig({ ...aiService.getConfig(), maxRetries: n });
   };
-  const saveNsfw = () => saveGameSettings({ enableNsfwMode: nsfw.value, nsfwGenderFilter: nsfwGender.value });
+  const saveNsfw = () => {
+    if (!saveNsfwSettings({ nsfwMode: nsfw.value, nsfwGenderFilter: nsfwGender.value })) {
+      const saved = getNsfwSettingsFromStorage();
+      nsfw.value = saved.nsfwMode;
+      nsfwGender.value = saved.nsfwGenderFilter;
+      toast.error('成人内容设置保存失败');
+    }
+  };
 
   /** 酒馆模式下默认 API 显示为「酒馆 API」 */
   const displayName = (api: APIConfig) => (inTavern.value && api.id === 'default' ? '酒馆 API' : api.name);
@@ -251,7 +261,7 @@ export function useApiManager() {
   };
 
   return {
-    store, inTavern, streaming, split, retry, nsfw, nsfwGender, load, saveSplit, saveRetry, saveNsfw,
+    store, inTavern, showNsfwSettings, streaming, split, retry, nsfw, nsfwGender, load, saveSplit, saveRetry, saveNsfw,
     displayName, isActive, assignedTo, assignmentOf, assign, useForChat, setEmbeddingEnabled, syncDefault, testing, testResults, test, fetchModels, save, remove,
   };
 }

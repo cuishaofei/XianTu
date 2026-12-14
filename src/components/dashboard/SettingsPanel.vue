@@ -405,6 +405,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue';
+import { refreshNsfwSettings } from '@/utils/nsfw';
 import {
   Save, RotateCcw, Trash2, Download, Upload, FileText, X, Check,
   Sun, Moon, Monitor, Replace,
@@ -544,7 +545,7 @@ const settings = reactive({
   splitResponseGeneration: false,  // 默认关闭分步生成
   realmLayeredMap: false, // 境界分层地图开关
 
-  // 🔞 成人内容（仅酒馆环境可用；非酒馆环境将被忽略/隐藏）
+  // 成人内容设置随配置导入和导出
   enableNsfwMode: true,
   nsfwGenderFilter: 'female' as 'all' | 'male' | 'female',
 
@@ -674,6 +675,7 @@ const saveSettings = async ({ silent = false }: { silent?: boolean } = {}) => {
 
     // 保存到localStorage
     localStorage.setItem('dad_game_settings', JSON.stringify(settings));
+    refreshNsfwSettings();
 
     // 同步到 gameStateStore
     let currentStoreSettings = gameStateStore.userSettings as Record<string, any>;

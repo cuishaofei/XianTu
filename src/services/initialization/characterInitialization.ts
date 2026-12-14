@@ -9,12 +9,12 @@ import { useUIStore } from '@/stores/uiStore';
 import { useCharacterCreationStore } from '@/stores/characterCreationStore';
 import { useGameStateStore } from '@/stores/gameStateStore';
 import { toast } from '@/utils/toast';
-import type { CharacterBaseInfo, SaveData, PlayerStatus, WorldInfo, Continent } from '@/types/game';
+import type { CharacterBaseInfo, CharacterProfile, SaveData, PlayerStatus, WorldInfo, Continent } from '@/types/game';
 import type { World, Origin, SpiritRoot } from '@/types';
 import type { GM_Response, TavernCommand } from '@/types/AIGameMaster';
 import { AIBidirectionalSystem } from '@/utils/AIBidirectionalSystem';
-import { isTavernEnv } from '@/utils/tavern';
-import { getNsfwSettingsFromStorage, ensureSystemConfigHasNsfw } from '@/utils/nsfw';
+import { getCharacterProfileSettings, type CharacterProfileSettings } from '@/utils/nsfw';
+import type { SaveDataV3 } from '@/types/saveSchemaV3';
 import { createEmptyThousandDaoSystem } from '@/data/thousandDaoData';
 import { buildCharacterInitializationPrompt, buildCharacterSelectionsSummary } from '@/utils/prompts/tasks/characterInitializationPrompts';
 import { validateGameData } from '@/utils/dataValidation';
@@ -186,7 +186,7 @@ export function calculateInitialAttributes(baseInfo: CharacterBaseInfo, age: num
  * @param age - 角色年龄
  * @returns 初始化后的存档数据和经过处理的baseInfo
  */
-function prepareInitialData(baseInfo: CharacterBaseInfo, age: number): { saveData: SaveData; processedBaseInfo: CharacterBaseInfo } {
+function prepareInitialData(baseInfo: CharacterBaseInfo, age: number, settings: CharacterProfileSettings): { saveData: SaveData; processedBaseInfo: CharacterBaseInfo } {
   console.log('[初始化流程] 1. 准备初始存档数据');
   console.log('[初始化流程] prepareInitialData 接收到的 baseInfo.先天六司:', baseInfo.先天六司);
 
@@ -263,7 +263,6 @@ function prepareInitialData(baseInfo: CharacterBaseInfo, age: number): { saveDat
   const location = playerStatus.位置;
 
   // 创建基础存档结构
-  const tavernEnv = isTavernEnv();
   const legacySaveData: SaveData = {
     角色: processedBaseInfo,
     属性: attributes as any,
@@ -308,20 +307,12 @@ function prepareInitialData(baseInfo: CharacterBaseInfo, age: number): { saveDat
         '⚠️ 先创建后修改：修改数据前必须确保数据已存在',
         '装备字段：装备1-6'
       ],
-      ...(tavernEnv ? {
-        // 🔥 NSFW设置：从localStorage读取用户设置
-        ...getNsfwSettingsFromStorage()
-      } : {})
+      ...(settings.appearance ? { nsfwMode: settings.nsfwMode, nsfwGenderFilter: settings.nsfwGenderFilter } : {})
     }
   };
 
-  // 🔥 初始化玩家身体详细数据（酒馆模式）
-  // 酒馆端：无论 NSFW 开关，都初始化身体骨架（用于法身面板展示基础体格）
-  // AI 会根据提示词在初始化时填充基础体格数据（身高/体重/三围等）
-  // 敏感字段（胸部描述/私处描述等）仅在 nsfwMode=true 时由 AI 生成
-  if (tavernEnv) {
-    console.log('[角色初始化] 酒馆端检测：初始化角色.身体骨架（等待AI生成法身数据）');
-    legacySaveData.身体 = { 部位开发: {}, 部位: {} } as any;
+  if (settings.appearance) {
+    legacySaveData.身体 = { 部位开发: {}, 部位: {} };
   }
 
   // 开局阶段统一返回 V3 五域结构，保证后续提示词/指令使用短路径生效
@@ -442,17 +433,16 @@ async function generateWorld(baseInfo: CharacterBaseInfo, world: World): Promise
  * @param baseInfo - 角色
  * @param world - 世界
  * @param age - 开局年龄
+ * @param profileSettings - 当前开局的角色档案设置
  * @param useStreaming - 是否使用流式传输（默认true）
  * @param generateMode - 生成模式：generate（标准）或 generateRaw（纯净）
  * @param splitResponseGeneration - 是否使用分步生成（默认false，一次性生成）
  * @returns 包含开场剧情和AI指令的响应
  */
-async function generateOpeningScene(saveData: SaveData, baseInfo: CharacterBaseInfo, world: World, age: number, useStreaming: boolean = true, generateMode: 'generate' | 'generateRaw' = 'generate', splitResponseGeneration: boolean = false) {
+async function generateOpeningScene(saveData: SaveData, baseInfo: CharacterBaseInfo, world: World, age: number, profileSettings: CharacterProfileSettings, useStreaming: boolean = true, generateMode: 'generate' | 'generateRaw' = 'generate', splitResponseGeneration: boolean = false) {
   console.log('[初始化流程] 3. 生成开场剧情');
   const uiStore = useUIStore();
-  const tavernEnv = isTavernEnv();
-  const nsfwEnabled = tavernEnv && Boolean((saveData as any).系统?.配置?.nsfwMode);
-  uiStore.enterLoadingStage('story', nsfwEnabled ? '整理设定（含法身数据）' : '整理角色设定');
+  uiStore.enterLoadingStage('story', profileSettings.appearance ? '整理设定（含法身数据）' : '整理角色设定');
   uiStore.setLoadingStreamKind('story'); // 清掉上一步（世界）的预览
 
   // 🔥 现在baseInfo中的字段已经是完整对象了
@@ -496,13 +486,6 @@ async function generateOpeningScene(saveData: SaveData, baseInfo: CharacterBaseI
       coordinates: location.coordinates
     })) || [],
     mapConfig: (saveData as any).世界?.信息?.地图配置,
-    systemSettings: {
-      ...(tavernEnv
-        ? (ensureSystemConfigHasNsfw((saveData as any).系统?.配置 ?? {}) as any)
-        : ((saveData as any).系统?.配置 || {})),
-      // 🔥 明确标识当前是否为酒馆环境，用于提示词判断是否需要生成法身数据
-      isTavernEnv: tavernEnv
-    }
   };
 
   console.log('[初始化] 🔥 世界检查:');
@@ -510,7 +493,7 @@ async function generateOpeningScene(saveData: SaveData, baseInfo: CharacterBaseI
   console.log('  - 大陆数量:', worldContext.availableContinents.length);
   console.log('  - 地点数量:', worldContext.availableLocations.length);
 
-  const systemPrompt = await buildCharacterInitializationPrompt();
+  const systemPrompt = await buildCharacterInitializationPrompt(profileSettings);
   const selectionsSummary = buildCharacterSelectionsSummary(userSelections, worldContext);
 
   const userPrompt = `我创建了角色"${baseInfo.名字}"，请根据我的选择生成开局故事和初始数据。
@@ -566,6 +549,7 @@ async () => {
     // 🔥 [新架构] 使用 AIBidirectionalSystem 生成初始消息
     const aiSystem = AIBidirectionalSystem;
     const response = await aiSystem.generateInitialMessage(systemPrompt, userPrompt, {
+      profileSettings,
       useStreaming,
       generateMode,
       splitResponseGeneration,
@@ -728,7 +712,7 @@ async () => {
   uiStore.setLoadingStreamKind('commands');
   uiStore.appendLoadingStream(JSON.stringify({ tavern_commands: openingCommands }), 'commands');
   const aiSystem = AIBidirectionalSystem;
-  const { saveData: saveDataAfterCommands, stateChanges } = await aiSystem.processGmResponse(initialMessageResponse as GM_Response, saveData, true);
+  const { saveData: saveDataAfterCommands, stateChanges } = await aiSystem.processGmResponse(initialMessageResponse as GM_Response, saveData, true, undefined, { profileSettings });
 
   // 🔥 [关键修复] 用AI生成的具体内容替换"随机"选项
   const creationStore = useCharacterCreationStore();
@@ -754,16 +738,8 @@ async () => {
   gameStateStore.loadFromSaveData(saveDataAfterCommands);
   void import('@/services/storyImageRunner').then((mod) => mod.runPendingStoryImages());
 
-  if (nsfwEnabled) {
-    const hasBodyCommands = Array.isArray((initialMessageResponse as any).tavern_commands)
-      ? ((initialMessageResponse as any).tavern_commands as TavernCommand[]).some((cmd) => {
-          if (!cmd || cmd.action !== 'set') return false;
-          const key = (cmd as any).key;
-          return typeof key === 'string' && (key.startsWith('角色.身体') || key.startsWith('身体.'));
-        })
-      : false;
-    if (hasBodyCommands) toast.success('已生成法身数据（酒馆）');
-  }
+  const body = (saveDataAfterCommands as unknown as SaveDataV3).角色?.身体;
+  if (profileSettings.appearance && typeof body?.身高 === 'number') toast.success('已生成法身数据');
 
   const openingStory = String(initialMessageResponse.text || '');
   if (!openingStory.trim()) {
@@ -1177,7 +1153,8 @@ export async function initializeCharacter(
   age: number,
   useStreaming: boolean = true,
   generateMode: 'generate' | 'generateRaw' = 'generate',
-  splitResponseGeneration: boolean = false
+  splitResponseGeneration: boolean = false,
+  mode: CharacterProfile['模式'] = '单机',
 ): Promise<SaveData> {
   console.log('[初始化流程] ===== initializeCharacter 入口 =====');
   console.log('[初始化流程] 分步生成模式:', splitResponseGeneration);
@@ -1193,15 +1170,15 @@ export async function initializeCharacter(
   try {
     throwIfCreationCancelled();
     // 步骤 1: 准备初始数据
-    const { saveData: initialSaveData, processedBaseInfo } = prepareInitialData(baseInfo, age);
+    const profileSettings = getCharacterProfileSettings(mode, age);
+    const { saveData: initialSaveData, processedBaseInfo } = prepareInitialData(baseInfo, age, profileSettings);
 
     // 步骤 2: 生成世界
     const worldInfo = await generateWorld(processedBaseInfo, world);
     if (!(initialSaveData as any).世界) (initialSaveData as any).世界 = { 信息: {}, 状态: {} };
     (initialSaveData as any).世界.信息 = worldInfo;
 
-    // 彩蛋：合欢宗补齐圣女职位（酒馆端额外注入灰夫人 NPC），见 hehuanEasterEgg.ts
-    applyHehuanSectEasterEgg(worldInfo, initialSaveData);
+    applyHehuanSectEasterEgg(worldInfo, initialSaveData as unknown as SaveDataV3, profileSettings);
 
     // 步骤 2.5: 🔥 [新架构] 跳过世界保存到酒馆
     // 世界已经在 saveData 中，AI会在prompt中接收到完整状态
@@ -1214,7 +1191,7 @@ export async function initializeCharacter(
     console.log('[初始化流程] 使用流式模式:', useStreaming);
     console.log('[初始化流程] 使用生成模式:', generateMode);
     console.log('[初始化流程] 使用分步生成:', splitResponseGeneration);
-    const { finalSaveData } = await generateOpeningScene(initialSaveData, processedBaseInfo, world, age, useStreaming, generateMode, splitResponseGeneration);
+    const { finalSaveData } = await generateOpeningScene(initialSaveData, processedBaseInfo, world, age, profileSettings, useStreaming, generateMode, splitResponseGeneration);
     console.log('[初始化流程] generateOpeningScene已返回');
 
     // 步骤 3.5: 核心属性校准

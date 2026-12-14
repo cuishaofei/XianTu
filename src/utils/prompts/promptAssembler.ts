@@ -1,12 +1,31 @@
 import { getPrompt } from '@/services/defaultPrompts';
-import { SAVE_DATA_STRUCTURE, stripNsfwContent } from './definitions/dataDefinitions';
-import { isTavernEnv } from '@/utils/tavern';
-import { getNsfwSettingsFromStorage } from '@/utils/nsfw';
+import { SAVE_DATA_STRUCTURE, filterProfilePrompt, getSaveDataStructureForEnv } from './definitions/dataDefinitions';
+import { ADULT_AGE, getCharacterProfileSettings, type CharacterProfileSettings } from '@/utils/nsfw';
 import { buildImagePromptRules } from '@/services/imagePlaceholders';
 import { resolveImageApi } from '@/services/storyImageRunner';
 
 // 导出常用的规则常量
 export { SAVE_DATA_STRUCTURE as DATA_STRUCTURE_DEFINITIONS };
+
+export function getProfileDataDefinitions(settings: CharacterProfileSettings): Promise<string> {
+  return getPrompt('dataDefinitions', getSaveDataStructureForEnv(settings.appearance, settings.nsfwMode, settings.playerSensitive));
+}
+
+export function buildCharacterProfileRules(settings: CharacterProfileSettings): string {
+  if (!settings.appearance) return '';
+  const privacyRule = settings.nsfwMode
+    ? `- 新建${settings.local ? `已满${ADULT_AGE}岁的` : ''}NPC 时，仅在性别符合 ${settings.nsfwGenderFilter}（all=全部、male=男性、female=女性）时填写其私密资料。`
+    : '- 禁止生成或修改 NPC 私密资料。';
+  return [
+    '# 人物档案',
+    '- 新NPC建档时填写 社交.关系.{NPC名}.仪容，记录可见的容貌、体态、衣着和气质。',
+    '- 主角开局将仪容写入 角色.身体.仪容，三围写入 角色.身体.三围。',
+    privacyRule,
+    settings.local ? '- 旧 NPC 缺失资料时无需补填。' : '',
+    !settings.local && settings.nsfwMode ? '- 已有 NPC 缺少私密信息且符合设置时，写入完整私密信息对象。' : '',
+    settings.playerSensitive ? '' : '- 禁止生成或修改主角法身的敏感字段。',
+  ].filter(Boolean).join('\n');
+}
 
 /**
  * 组装最终的系统Prompt（异步版本，支持自定义提示词）
@@ -19,7 +38,7 @@ export { SAVE_DATA_STRUCTURE as DATA_STRUCTURE_DEFINITIONS };
 export async function assembleSystemPrompt(
   activePrompts: string[],
   customActionPrompt?: string,
-  gameState?: any,
+  profileSettings = getCharacterProfileSettings(),
   wardrobeNames: string[] = [],
 ): Promise<string> {
   // 所有提示词都使用 getPrompt() 获取，支持用户自定义
@@ -38,14 +57,12 @@ export async function assembleSystemPrompt(
     getPrompt('extendedBusinessRules'), // 默认关闭，停用时为空字符串
     getPrompt('playerPersonality'),
     getPrompt('styleNarrative'),
-    getPrompt('dataDefinitions'),
+    getProfileDataDefinitions(profileSettings),
     getPrompt('textFormatRules'),
     getPrompt('worldStandards')
   ]);
 
-  const tavernEnv = isTavernEnv();
-  const sanitizedDataDefinitionsPrompt = tavernEnv ? dataDefinitionsPrompt : stripNsfwContent(dataDefinitionsPrompt);
-  const sanitize = (prompt: string) => (tavernEnv ? prompt : stripNsfwContent(prompt));
+  const sanitize = (prompt: string) => filterProfilePrompt(prompt, profileSettings.appearance, profileSettings.nsfwMode);
   const sanitizedBusinessRulesPrompt = sanitize(businessRulesPrompt);
 
   const promptSections = [
@@ -60,7 +77,7 @@ export async function assembleSystemPrompt(
     // 2.1 主角性格（可预设 / 自定义）
     playerPersonalityPrompt,
     // 3. 数据结构定义
-    sanitizedDataDefinitionsPrompt,
+    sanitize(dataDefinitionsPrompt),
     // 4. 文本格式与命名
     textFormatsPrompt,
     // 5. 世界设定参考
@@ -91,30 +108,7 @@ export async function assembleSystemPrompt(
     }
   }
 
-  // 🔞 NSFW 设置（酒馆端专用）
-  if (tavernEnv) {
-    const settingsFromStore = getNsfwSettingsFromStorage();
-    const cfg = (gameState?.系统?.配置 ?? {}) as Record<string, unknown>;
-    const nsfwMode = typeof cfg.nsfwMode === 'boolean' ? cfg.nsfwMode : settingsFromStore.nsfwMode;
-    const nsfwGenderFilter =
-      typeof cfg.nsfwGenderFilter === 'string' ? cfg.nsfwGenderFilter : settingsFromStore.nsfwGenderFilter;
-    promptSections.push(
-      [
-        '# NSFW设置（酒馆端）',
-        `- nsfwMode: ${nsfwMode ? 'true' : 'false'}`,
-        `- nsfwGenderFilter: ${nsfwGenderFilter}`,
-        '- 当 nsfwMode=true 且 NPC性别符合过滤条件时，创建NPC必须生成完整私密信息(PrivacyProfile)',
-        '- 若 NPC 已存在但私密信息缺失，需用 set 写入 社交.关系.{NPC名}.私密信息 完整对象',
-        '- 当 nsfwMode=false 或 性别不匹配 时，禁止生成私密信息',
-        '',
-        '# 风华仪容（酒馆端，与私密信息分开）',
-        '- 新NPC建档时同时 set 社交.关系.{NPC名}.仪容',
-        '- 玩家开局把仪容写在 角色.身体.仪容；三围仍写在 角色.身体.三围',
-        '- 只写可见的眉眼、发型、面容、感官、体态、衣着和六维气质',
-        '- 性行为、敏感与开发度不要写入仪容',
-      ].join('\n')
-    );
-  }
+  promptSections.push(buildCharacterProfileRules(profileSettings));
 
   const normalizedSections = promptSections
     .map(section => section.trim())

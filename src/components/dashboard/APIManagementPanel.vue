@@ -305,7 +305,7 @@
             </div>
           </div>
 
-          <template v-if="isTavernEnvFlag">
+          <template v-if="isTavernEnvFlag || localProfiles">
             <div class="setting-item">
               <div class="setting-info">
                 <label class="setting-name" for="api-nsfw">{{ t('成人内容模式') }}</label>
@@ -772,14 +772,14 @@ import { enableStoryImage } from '@/services/storyImageRunner';
 import { useAPIManagementStore, type APIConfig, type APIUsageType } from '@/stores/apiManagementStore';
 import { aiService, API_PROVIDER_PRESETS, type APIProvider } from '@/services/aiService';
 import { useUIStore } from '@/stores/uiStore';
-import { getNsfwSettingsFromStorage, type NsfwGenderFilter } from '@/utils/nsfw';
+import { getNsfwSettingsFromStorage, saveNsfwSettings as persistNsfwSettings, type NsfwGenderFilter } from '@/utils/nsfw';
 import { isTavernEnv } from '@/utils/tavern';
 import { toast } from '@/utils/toast';
 import { narrativeRagService } from '@/services/narrativeRagService';
 import { testEmbeddingConnection } from '@/services/embeddingService';
 import { useI18n } from '@/i18n';
 
-withDefaults(defineProps<{ closable?: boolean }>(), { closable: false });
+withDefaults(defineProps<{ closable?: boolean; localProfiles?: boolean }>(), { closable: false });
 const emit = defineEmits<{ (e: 'close'): void }>();
 
 const { t } = useI18n();
@@ -862,10 +862,12 @@ const saveSplitResponseSetting = () => {
 };
 
 const saveNsfwSettings = () => {
-  saveGameSettings({
-    enableNsfwMode: nsfwMode.value,
-    nsfwGenderFilter: nsfwGenderFilter.value,
-  });
+  if (!persistNsfwSettings({ nsfwMode: nsfwMode.value, nsfwGenderFilter: nsfwGenderFilter.value })) {
+    const saved = getNsfwSettingsFromStorage();
+    nsfwMode.value = saved.nsfwMode;
+    nsfwGenderFilter.value = saved.nsfwGenderFilter;
+    toast.error('成人内容设置保存失败');
+  }
 };
 
 const updateRetryCount = (value: string) => {

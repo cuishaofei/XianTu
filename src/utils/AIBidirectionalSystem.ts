@@ -14,13 +14,18 @@ import { useUIStore } from '@/stores/uiStore';
 import type { GM_Response, TavernCommand } from '@/types/AIGameMaster';
 import type { CharacterProfile, StateChangeLog, SaveData, GameTime, StateChange, StatusEffect, EventSystem, GameEvent } from '@/types/game';
 import { updateMasteredSkills } from './masteredSkillsCalculator';
-import {  assembleSystemPrompt } from './prompts/promptAssembler';
+import { assembleSystemPrompt, buildCharacterProfileRules, getProfileDataDefinitions } from './prompts/promptAssembler';
+import { buildOpeningBodyRules } from './prompts/tasks/characterInitializationPrompts';
+import { getCharacterProfileSettings, type CharacterProfileSettings } from '@/utils/nsfw';
+import { restrictPrivateCharacterData } from '@/utils/characterProfilePrivacy';
+import { ageFrom } from '@/utils/gameDisplay';
+import type { SaveDataV3 } from '@/types/saveSchemaV3';
 import { getPrompt } from '@/services/defaultPrompts';
 import { normalizeGameTime } from './time';
 import { updateStatusEffects } from './statusEffectManager';
 import { sanitizeAITextForDisplay } from '@/utils/textSanitizer';
 import { validateAndRepairNpcProfile } from '@/utils/dataValidation';
-import { stripNsfwContent } from '@/utils/prompts/definitions/dataDefinitions';
+import { filterProfilePrompt } from '@/utils/prompts/definitions/dataDefinitions';
 import { isSaveDataV3, migrateSaveDataToLatest } from './saveMigration';
 import { parseJsonSmart } from '@/utils/jsonExtract';
 import type { APIUsageType } from '@/stores/apiManagementStore';
@@ -101,6 +106,7 @@ export interface ProcessOptions {
   useStreaming?: boolean;
   generateMode?: 'generate' | 'generateRaw'; // 生成模式：generate（标准）或 generateRaw（纯净）
   splitResponseGeneration?: boolean;
+  profileSettings?: CharacterProfileSettings;
   shouldAbort?: () => boolean;
 }
 
@@ -508,6 +514,8 @@ class AIBidirectionalSystemClass {
 
     if (!saveData) throw new Error('无法获取存档数据，请确保角色已加载');
 
+    const characterMode = character.模式;
+
     // 2. 准备AI上下文
     options?.onProgressUpdate?.('构建提示词并请求AI生成…');
     let gmResponse: GM_Response = emptyGmResponse();
@@ -517,7 +525,15 @@ class AIBidirectionalSystemClass {
       const v3 = isSaveDataV3(saveData) ? (saveData as any) : migrateSaveDataToLatest(saveData).migrated;
 
       // 发送给 AI 的状态：严格使用 V3 五域结构（命令 key 也必须按此结构输出）
+      const profileSettings = getCharacterProfileSettings(
+        characterMode,
+        ageFrom(v3.角色?.身份?.出生日期, v3.元数据?.时间),
+        v3.系统?.配置,
+      );
+      const filterProfileRules = (prompt: string) =>
+        filterProfilePrompt(prompt, profileSettings.appearance, profileSettings.nsfwMode);
       const stateForAI = cloneDeep(v3);
+      restrictPrivateCharacterData(stateForAI, profileSettings);
       if (stateForAI.系统) {
         for (const field of VISUAL_SAVE_FIELDS) delete stateForAI.系统[field];
       }
@@ -666,7 +682,7 @@ class AIBidirectionalSystemClass {
       await this.maybeTriggerScheduledWorldEvent({ v3, stateForAI, shortTermMemoryForPrompt });
 
       const wardrobeNames = gameStateStore.wardrobe.map((item) => item.name);
-      const assembledPrompt = await assembleSystemPrompt(activePrompts, uiStore.actionOptionsPrompt, stateForAI, wardrobeNames);
+      const assembledPrompt = await assembleSystemPrompt(activePrompts, uiStore.actionOptionsPrompt, profileSettings, wardrobeNames);
 
       const midTermFormat = readMemoryFormatSetting('midTermFormat');
       const focusedNpcPrompt = this.buildFocusedNpcPrompt(stateForAI)
@@ -708,9 +724,6 @@ ${stateJsonString}
 
       if (settings.splitEnabled) {
         const buildSplitSystemPrompt = async (step: 1 | 2): Promise<string> => {
-          // 注意：getTavernHelper() 在网页版也不为空，环境必须用 isTavernEnv() 判断
-          const tavernEnv = isTavernEnv();
-
           if (step === 1) {
             // 第1步：只输出正文纯文本，不需要JSON格式和指令相关的提示词
             const [stepRulesRaw, worldStandardsPrompt, textFormatsPrompt, styleNarrativePrompt, playerPersonalityPrompt] = await Promise.all([
@@ -754,19 +767,19 @@ ${narrativeStateJson}
           const [businessRulesPrompt, extendedRulesPrompt, dataDefinitionsPrompt, textFormatsPrompt, worldStandardsPrompt] = await Promise.all([
             getPrompt('businessRules'),
             getPrompt('extendedBusinessRules'),
-            getPrompt('dataDefinitions'),
+            getProfileDataDefinitions(profileSettings),
             getPrompt('textFormatRules'),
             getPrompt('worldStandards')
           ]);
 
-          const sanitizedDataDefinitionsPrompt = tavernEnv ? dataDefinitionsPrompt : stripNsfwContent(dataDefinitionsPrompt);
+          const sanitizedDataDefinitionsPrompt = filterProfileRules(dataDefinitionsPrompt);
 
           // 第2步：指令生成（CoT 自检清单已合并到 splitGenerationStep2 提示词中）
           const stepRules = (await getPrompt('splitGenerationStep2')).trim();
           const sections: string[] = [stepRules];
 
-          const sanitizedBusinessRulesPrompt = tavernEnv ? businessRulesPrompt : stripNsfwContent(businessRulesPrompt);
-          const sanitizedExtendedRulesPrompt = tavernEnv ? extendedRulesPrompt : stripNsfwContent(extendedRulesPrompt);
+          const sanitizedBusinessRulesPrompt = filterProfileRules(businessRulesPrompt);
+          const sanitizedExtendedRulesPrompt = filterProfileRules(extendedRulesPrompt);
           sections.push(sanitizedBusinessRulesPrompt, sanitizedExtendedRulesPrompt, sanitizedDataDefinitionsPrompt, textFormatsPrompt, worldStandardsPrompt);
 
           if (actionOptionsEnabled) {
@@ -777,7 +790,7 @@ ${narrativeStateJson}
             sections.push(actionOptionsPrompt.replace('{{CUSTOM_ACTION_PROMPT}}', customPromptSection));
           }
 
-          sections.push(await getPrompt('eventSystemRules'));
+          sections.push(buildCharacterProfileRules(profileSettings), await getPrompt('eventSystemRules'));
 
           const assembled = sections.map((section) => section.trim()).filter(Boolean).join('\n\n---\n\n');
           return `
@@ -970,6 +983,9 @@ ${step1Text}
       const settings = await this.resolveGenerationSettings(options);
       const { aiService, useStreaming } = settings;
       const generateMode = options?.generateMode || 'generate';
+      const profileSettings = options?.profileSettings ?? getCharacterProfileSettings();
+      const filterProfileRules = (prompt: string) =>
+        filterProfilePrompt(prompt, profileSettings.appearance, profileSettings.nsfwMode);
 
       // 开局请求：generate 模式把系统提示词以 user 角色注入；generateRaw 模式直接给 system + user
       const request = (args: {
@@ -1025,32 +1041,19 @@ ${userPrompt}
           }
 
           // 第2步：指令生成（CoT 自检清单已合并到 splitInitStep2 提示词中）
-          // 注意：getTavernHelper() 在网页版也不为空，环境必须用 isTavernEnv() 判断
-          const tavernEnv = isTavernEnv();
           const stepRules = (await getPrompt('splitInitStep2')).trim();
           const [businessRulesPrompt, extendedRulesPrompt, dataDefinitionsPrompt, textFormatsPrompt, worldStandardsPrompt] = await Promise.all([
             getPrompt('businessRules'),
             getPrompt('extendedBusinessRules'),
-            getPrompt('dataDefinitions'),
+            getProfileDataDefinitions(profileSettings),
             getPrompt('textFormatRules'),
             getPrompt('worldStandards')
           ]);
-          const sanitizedDataDefinitionsPrompt = tavernEnv ? dataDefinitionsPrompt : stripNsfwContent(dataDefinitionsPrompt);
-          const sanitizedBusinessRulesPrompt = tavernEnv ? businessRulesPrompt : stripNsfwContent(businessRulesPrompt);
+          const sanitizedDataDefinitionsPrompt = filterProfileRules(dataDefinitionsPrompt);
+          const sanitizedBusinessRulesPrompt = filterProfileRules(businessRulesPrompt);
 
-          const sections: string[] = [stepRules];
-
-          // 🔥 酒馆端：注入身体数据生成要求
-          if (tavernEnv) {
-            sections.push(`## ⚠️ 酒馆端必须生成身体数据
-□ 身体：set \`角色.身体\` {身高:num(cm),体重:num(kg),体脂率:num(%),三围:{胸围,腰围,臀围},肤色,发色,瞳色,纹身与印记:[],穿刺:[],敏感点:[],开发度:{},其它:{},仪容:{品题,评分,概述,眉眼,发型,面部,感官,气质:{清纯,妖媚,性感,端庄,冷艳,灵动},衣着:[],穿搭,身材体态}}
-- 必须根据角色性别/年龄/种族填写合理的具体数值
-- 男性身高165-185cm，女性155-170cm，儿童按年龄
-- 仪容只写可见容貌、体态、衣着和气质，不写性行为；新NPC同时写入 社交.关系.{名}.仪容
-- 严禁使用占位文本或照抄示例`);
-          }
-
-          const sanitizedExtendedRulesPrompt = tavernEnv ? extendedRulesPrompt : stripNsfwContent(extendedRulesPrompt);
+          const sections = [stepRules, buildCharacterProfileRules(profileSettings), buildOpeningBodyRules(profileSettings)];
+          const sanitizedExtendedRulesPrompt = filterProfileRules(extendedRulesPrompt);
           sections.push(sanitizedBusinessRulesPrompt, sanitizedExtendedRulesPrompt, sanitizedDataDefinitionsPrompt, textFormatsPrompt, worldStandardsPrompt);
           return sections.map(s => s.trim()).filter(Boolean).join('\n\n---\n\n').trim();
         };
@@ -1193,6 +1196,7 @@ ${step1Text}
        * - 默认 80
        */
       implicitMidFallbackMaxLen?: number;
+      profileSettings?: CharacterProfileSettings;
     }
   ): Promise<{ saveData: SaveData; stateChanges: StateChangeLog }> {
     const abortRequested = () => shouldAbort?.() ?? false;
@@ -1532,6 +1536,14 @@ ${step1Text}
         });
       }
     }
+
+    const previous = saveDataSnapshotBeforeCommands as unknown as SaveDataV3;
+    const profileSettings = options?.profileSettings ?? getCharacterProfileSettings(
+      characterStore.activeCharacterProfile?.模式,
+      ageFrom(previous.角色?.身份?.出生日期, previous.元数据?.时间),
+      previous.系统?.配置,
+    );
+    restrictPrivateCharacterData(saveData as unknown as SaveDataV3, profileSettings, previous);
 
     // 🔥 步骤5：执行后安全校验（仅在结构完全损坏时回滚，防止存档被破坏）
     const applyMode = (() => {

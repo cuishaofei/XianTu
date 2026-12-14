@@ -2,7 +2,7 @@
  * 宗门事务的写操作与 AI 生成（原先散在 Sect*Content.vue 里）。
  * 统一做法：取当前存档副本 → 修改 → loadFromSaveData → 存档。
  */
-import type { WorldFaction } from '@/types/game';
+import type { WorldFaction, WorldInfo } from '@/types/game';
 import { useGameStateStore } from '@/stores/gameStateStore';
 import { useCharacterStore } from '@/stores/characterStore';
 import { generateWithRawPrompt } from '@/utils/tavernCore';
@@ -67,18 +67,20 @@ export async function leaveSect() {
   await commit();
 }
 
-/** 同时从 世界.信息.势力信息 与 社交.宗门.宗门档案 删除 */
+/** 从世界地图、境界地图和宗门档案中删除势力。 */
 export async function deleteFaction(sect: WorldFaction) {
   const name = String(sect.名称 || '').trim();
   const id = String((sect as any).id || '').trim();
   const hit = (f: any, key?: string) => {
     const n = String(f?.名称 || key || '').trim();
     const i = String(f?.id || '').trim();
-    return (id && i && i === id) || (name && n === name);
+    return n ? n === name : Boolean(id && i === id);
   };
   editSave((save) => {
-    const wi = save?.世界?.信息;
-    if (Array.isArray(wi?.势力信息)) wi.势力信息 = wi.势力信息.filter((f: any) => !hit(f));
+    const worlds = [save?.世界?.信息, ...Object.values(save?.世界?.地图集 ?? {})] as Array<WorldInfo | undefined>;
+    for (const world of worlds) {
+      if (Array.isArray(world?.势力信息)) world.势力信息 = world.势力信息.filter((f) => !hit(f));
+    }
     const archive = save?.社交?.宗门?.宗门档案;
     if (archive && typeof archive === 'object') {
       for (const k of Object.keys(archive)) if (hit(archive[k], k)) delete archive[k];

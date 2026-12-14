@@ -24,8 +24,8 @@ interface ValidationResult {
   errors: ValidationError[];
 }
 
- interface RawWorldData {
-   continents?: Record<string, any>[];
+interface RawWorldData {
+  continents?: Record<string, any>[];
   factions?: Record<string, any>[];
   locations?: Record<string, any>[];
   [key: string]: any;
@@ -96,6 +96,7 @@ export class EnhancedWorldGenerator {
           return { success: true, worldInfo: worldData };
         } else {
           this.previousErrors = validationResult.errors.map(e => e.message);
+          console.warn('[世界生成] 返回的地图数据未通过校验', this.previousErrors);
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -107,25 +108,15 @@ export class EnhancedWorldGenerator {
   }
 
   /**
-   * 重试时减少数量参数，降低token消耗
-   * 注意："仅生成大陆"模式下只减少大陆数量
-   * @param retryCount 当前重试次数
+   * 重试时减少请求量，保留调用方未请求的类别。
    */
   private reduceCountsForRetry(retryCount: number): void {
-    const reductionFactor = 0.8;
-    const factor = Math.pow(reductionFactor, retryCount);
-
-    // "仅生成大陆"模式：只减少大陆数量
-    if (this.originalConfig.factionCount === 0) {
-      this.config.continentCount = Math.max(2, Math.floor(this.originalConfig.continentCount * factor));
-      return;
-    }
-
-    // 完整世界生成模式：减少所有数量
-    this.config.factionCount = Math.max(3, Math.floor(this.originalConfig.factionCount * factor));
-    this.config.locationCount = Math.max(5, Math.floor(this.originalConfig.locationCount * factor));
-    this.config.secretRealmsCount = Math.max(2, Math.floor(this.originalConfig.secretRealmsCount * factor));
-    this.config.continentCount = Math.max(2, Math.floor(this.originalConfig.continentCount * factor));
+    const factor = Math.pow(0.8, retryCount);
+    const reduce = (count: number, min: number) => Math.min(count, Math.max(min, Math.floor(count * factor)));
+    this.config.factionCount = reduce(this.originalConfig.factionCount, 3);
+    this.config.locationCount = reduce(this.originalConfig.locationCount, 5);
+    this.config.secretRealmsCount = reduce(this.originalConfig.secretRealmsCount, 2);
+    this.config.continentCount = reduce(this.originalConfig.continentCount, 2);
   }
 
   /**
@@ -137,7 +128,7 @@ export class EnhancedWorldGenerator {
       throw new Error('AI服务未初始化，请在设置中配置AI服务');
     }
 
-    const prompt = await this.buildPromptWithErrors();
+    const prompt = await this.buildPrompt();
 
     // 🔥 检查是否启用了强JSON模式
     const forceJsonMode = aiService.isForceJsonEnabled('world_generation');
@@ -192,14 +183,6 @@ export class EnhancedWorldGenerator {
   }
 
   /**
-   * 构建带有错误修正信息的提示词
-   * 注意：重试时不添加错误信息，因为数量参数已调整
-   */
-  private async buildPromptWithErrors(): Promise<string> {
-    return await this.buildPrompt();
-  }
-
-  /**
    * 构建基础提示词
    * 优先使用用户自定义的提示词，如果没有则使用默认生成的
    */
@@ -208,14 +191,12 @@ export class EnhancedWorldGenerator {
       const customPrompt = await promptStorage.get('worldGeneration');
 
       // 🔥 彩蛋：合欢宗生成由调用方决定（通过 enableHehuanEasterEgg 参数）
-      const shouldGenerateHehuan = this.config.enableHehuanEasterEgg && isTavernEnv();
+      const shouldGenerateHehuan = this.config.enableHehuanEasterEgg;
       if (shouldGenerateHehuan) {
         console.log('[世界生成] 🎲 彩蛋触发：将强制生成合欢宗');
       }
 
-      // 获取默认提示词用于比较
-      // 🔥 使用 originalConfig 确保重试时提示词和第一次一样
-      const { factionCount, locationCount, secretRealmsCount, continentCount } = this.originalConfig;
+      const { factionCount, locationCount, secretRealmsCount, continentCount } = this.config;
       const promptConfig: WorldPromptConfig = {
         factionCount,
         totalLocations: locationCount,
@@ -227,11 +208,17 @@ export class EnhancedWorldGenerator {
         worldName: this.config.worldName,
         mapConfig: this.config.mapConfig
       };
-      let defaultPrompt = EnhancedWorldPromptBuilder.buildPrompt(promptConfig);
+      let prompt = EnhancedWorldPromptBuilder.buildPrompt(promptConfig);
+      if (customPrompt?.trim() && (await promptStorage.loadAll()).worldGeneration?.modified) {
+        prompt = `${customPrompt}\n\n【本次地图生成要求】\n输出 continents、factions、locations 三个 JSON 数组。大洲 ${continentCount} 个，势力 ${factionCount} 个，地点 ${locationCount} 个。数量大于零的数组必须含有带名称的条目。`;
+      }
+      if (this.previousErrors.length) {
+        prompt += `\n\n【本次重试请修正】\n${this.previousErrors.join('；')}`;
+      }
 
       // 🔥 注入合欢宗要求
       if (shouldGenerateHehuan) {
-        defaultPrompt += `
+        prompt += `
 
 【特殊要求】
 请务必在势力列表中包含一个名为"合欢宗"的宗门：
@@ -243,7 +230,7 @@ export class EnhancedWorldGenerator {
 
       // 🔥 注入现有地点和势力信息（防止重叠）
       if (this.config.existingFactions?.length || this.config.existingLocations?.length) {
-        defaultPrompt += `
+        prompt += `
 
 【已有地点势力（禁止重叠）】
 新生成的地点和势力必须避开以下已有位置，坐标不能重叠：`;
@@ -251,27 +238,17 @@ export class EnhancedWorldGenerator {
           const factionList = this.config.existingFactions.map(f =>
             `- ${f.名称}${f.位置 ? `(位置:${JSON.stringify(f.位置)})` : ''}`
           ).join('\n');
-          defaultPrompt += `\n已有势力：\n${factionList}`;
+          prompt += `\n已有势力：\n${factionList}`;
         }
         if (this.config.existingLocations?.length) {
           const locationList = this.config.existingLocations.map(l =>
             `- ${l.名称}${l.coordinates ? `(坐标:x=${l.coordinates.x},y=${l.coordinates.y})` : ''}`
           ).join('\n');
-          defaultPrompt += `\n已有地点：\n${locationList}`;
+          prompt += `\n已有地点：\n${locationList}`;
         }
       }
 
-      // 如果用户有自定义提示词且不为空，使用自定义的
-      // 注意：promptStorage.get 在用户未修改时会返回默认值，所以需要检查是否真的被修改过
-      if (customPrompt && customPrompt.trim()) {
-        // 检查是否是用户修改过的（通过检查 modified 标记）
-        const allPrompts = await promptStorage.loadAll();
-        if (allPrompts['worldGeneration']?.modified) {
-          return customPrompt;
-        }
-      }
-
-      return defaultPrompt;
+      return prompt;
     }
 
   /**
@@ -290,15 +267,16 @@ export class EnhancedWorldGenerator {
       // 2. 使用智能JSON解析（根据forceJsonMode自动选择策略）
       const worldDataRaw = parseJsonSmart<RawWorldData>(text.trim(), forceJsonMode);
 
-      // 3. 处理嵌套的 world_data
-      const data = worldDataRaw.world_data && typeof worldDataRaw.world_data === 'object'
-        ? worldDataRaw.world_data
-        : worldDataRaw;
+      const data = worldDataRaw?.world_data ?? worldDataRaw?.世界?.信息 ?? worldDataRaw?.世界信息 ?? worldDataRaw;
+      const list = (...values: unknown[]): Record<string, any>[] => values
+        .filter(Array.isArray)
+        .map((items) => items.filter((item) => item && typeof item === 'object' && !Array.isArray(item)))
+        .find((items) => items.length > 0) ?? [];
 
       return {
-        continents: Array.isArray(data.continents) ? data.continents : [],
-        factions: Array.isArray(data.factions) ? data.factions : [],
-        locations: Array.isArray(data.locations) ? data.locations : []
+        continents: list(data?.continents, data?.大陆信息),
+        factions: list(data?.factions, data?.势力信息),
+        locations: list(data?.locations, data?.地点信息),
       };
 
     } catch (error: unknown) {
@@ -465,11 +443,22 @@ export class EnhancedWorldGenerator {
 
   /**
    * 执行自定义校验
-   * 注意：不再检查数量，AI生成多少就是多少
+   * 校验请求的类别有可用数据，允许 AI 返回较少的条目。
    */
   private performCustomValidation(worldInfo: WorldInfo, result: ValidationResult): void {
-    // 势力数量和地点数量不再检查，AI生成多少都接受
-    // 超级宗门数量也不再限制，避免因数量问题导致生成失败
+    const requiredLists = [
+      { path: '大陆信息', count: this.config.factionCount || this.config.locationCount ? 0 : this.config.continentCount, data: worldInfo.大陆信息, label: '大陆' },
+      { path: '势力信息', count: this.config.factionCount, data: worldInfo.势力信息, label: '势力' },
+      { path: '地点信息', count: this.config.locationCount, data: worldInfo.地点信息, label: '地点' },
+    ];
+    for (const { path, count, data, label } of requiredLists) {
+      if (count <= 0) continue;
+      if (!data.length) {
+        result.errors.push({ path, message: `模型未返回${label}数据` });
+      } else if (data.some((item) => typeof item.名称 !== 'string' || !item.名称.trim())) {
+        result.errors.push({ path, message: `${label}条目缺少有效名称` });
+      }
+    }
 
     // 检查名称唯一性
     const factionNames = worldInfo.势力信息.map(f => f.名称);

@@ -142,7 +142,7 @@
               <span>次</span>
             </div>
           </div>
-          <template v-if="m.inTavern.value">
+          <template v-if="m.showNsfwSettings.value">
             <div class="gm-form-row">
               <div class="gm-form-info"><span class="gm-form-name">成人内容模式</span><span class="gm-form-desc">启用后 NPC 可能产生成人向互动内容</span></div>
               <label class="gm-switch"><input v-model="m.nsfw.value" type="checkbox" @change="m.saveNsfw" /><span></span></label>

@@ -1,15 +1,12 @@
-/**
- * 地图生成彩蛋：酒馆环境下随机生成合欢宗时附带的人物（原先在 GameMapPanel 里写了两遍，这里合成一份）。
- */
 import type { GameTime, NpcProfile } from '@/types/game';
 
 export const HEHUAN_NPC_NAME = '灰夫人(合欢圣女)';
 
 export function buildHehuanSaintess(sectName: string, gameTime: GameTime | null | undefined): NpcProfile {
   return {
-    名字: "灰夫人(合欢圣女)",
+    名字: HEHUAN_NPC_NAME,
     性别: "女",
-    出生日期: { 年: (gameTime?.年 || 1000) - 200, 月: 1, 日: 1 },
+    出生日期: { 年: (gameTime?.年 ?? 1000) - 200, 月: 1, 日: 1 },
     种族: "人族",
     出生: "合欢宗",
     外貌描述: "身材极度丰满，拥有夸张的丰乳肥臀，腰肢纤细如蛇。面容妖媚，眼神含春，举手投足间散发着惊人的魅惑力。身着轻薄纱衣，曼妙身姿若隐若现。",

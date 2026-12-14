@@ -1,6 +1,6 @@
 <template>
   <div class="body-profile">
-    <p v-if="!hasAny" class="gm-muted">暂无法身数据，请在酒馆中完善角色设定。</p>
+    <p v-if="!hasAny" class="gm-muted">暂无法身数据。</p>
     <template v-else>
       <div v-if="figure.length" class="bp-figure">
         <div v-for="f in figure" :key="f.label" class="bp-stat">
@@ -94,12 +94,10 @@ const hasAny = computed(
   () =>
     figure.value.length +
       features.value.length +
-      descriptions.value.length +
-      sensitive.value.length +
-      development.value.length +
+      (props.nsfw ? descriptions.value.length + sensitive.value.length + development.value.length : 0) +
       marks.value.length >
       0 ||
-    splendor.value.structured,
+    splendor.value.structured || Boolean(splendor.value.summary),
 );
 </script>
 

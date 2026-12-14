@@ -153,8 +153,8 @@
           <p v-else class="gm-muted">清净无为，身无异状。</p>
         </section>
 
-        <!-- 法身（仅酒馆环境） -->
-        <section v-if="inTavern" class="sec">
+        <!-- 法身 -->
+        <section v-if="showProfiles" class="sec">
           <header class="gm-sec-head">
             <span class="gm-sec-seal">身</span>
             <h3>法身</h3>
@@ -181,10 +181,10 @@ import { useCharacterSheet } from '@/composables/useCharacterSheet';
 import { useCharacterStore } from '@/stores/characterStore';
 import { useGameStateStore } from '@/stores/gameStateStore';
 import { useUIStore } from '@/stores/uiStore';
-import { REPUTATION_COLOR, formatEffectTime, isBuffEffect } from '@/utils/gameDisplay';
+import { REPUTATION_COLOR, ageFrom, formatEffectTime, isBuffEffect } from '@/utils/gameDisplay';
 import { qualityTone } from '@/utils/qualityTone';
 import { isTavernEnv } from '@/utils/tavern';
-import { getNsfwSettingsFromStorage } from '@/utils/nsfw';
+import { ADULT_AGE, nsfwSettings } from '@/utils/nsfw';
 import StatusDetailCard from '@/components/dashboard/components/StatusDetailCard.vue';
 import EmptyState from '@/components/game/EmptyState.vue';
 import VitalRow from '@/components/game/VitalRow.vue';
@@ -204,11 +204,11 @@ const uiStore = useUIStore();
 const radarItems = computed(() => sheet.sixSi.value.map((r) => ({ label: r.key, value: r.final })));
 
 const inTavern = ref(false);
-const nsfwMode = ref(false);
-const refreshEnv = () => {
-  inTavern.value = isTavernEnv();
-  nsfwMode.value = getNsfwSettingsFromStorage().nsfwMode;
-};
+const showProfiles = computed(() => inTavern.value || characterStore.activeCharacterProfile?.模式 === '单机');
+const nsfwMode = computed(() => nsfwSettings.value.nsfwMode && (
+  inTavern.value || ageFrom(game.character?.出生日期, game.gameTime) >= ADULT_AGE
+));
+const refreshEnv = () => { inTavern.value = isTavernEnv(); };
 onMounted(refreshEnv);
 onActivated(refreshEnv);
 

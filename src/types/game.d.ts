@@ -35,7 +35,6 @@ export interface SystemConfig extends AIMetadata {
   提示?: string | string[]; // 可放置给AI的约束提示，随存档一并注入
   nsfwMode?: boolean; // 是否开启NSFW模式
   nsfwGenderFilter?: 'all' | 'male' | 'female'; // NSFW性别过滤
-  isTavernEnv?: boolean; // 是否为酒馆环境（用于判断是否需要生成法身数据）
 }
 
 // --- 状态变更日志接口 ---
@@ -888,7 +887,7 @@ export interface PlayerBodyPart {
   特征描述: string;
 }
 
-/** 酒馆端风华仪容。写可见的容貌、体态、衣着与气质，不写性行为。 */
+/** 风华仪容，记录可见的容貌、体态、衣着与气质。 */
 export interface SplendorProfile {
   品题?: string;
   评分?: number;
@@ -908,7 +907,7 @@ export interface SplendorProfile {
   瞳色?: string;
 }
 
-/** 玩家身体详细数据 (NSFW/Tavern Only) */
+/** 玩家法身资料。 */
 export interface BodyStats {
   // 基础体格
   身高: number; // cm
@@ -1038,7 +1037,7 @@ export interface NpcProfile {
   };
 
   // === 可选模块 ===
-  仪容?: SplendorProfile; // 酒馆端风华，与私密信息分开
+  仪容?: SplendorProfile; // 风华，与私密信息分开
   私密信息?: PrivacyProfile; // 仅NSFW模式下存在
   实时关注: boolean; // 标记为关注的NPC会在AI回合中主动更新
 

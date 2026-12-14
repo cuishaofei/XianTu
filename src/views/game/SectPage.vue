@@ -58,7 +58,7 @@
                 <button type="button" class="cc-btn small" @click="query = ''">清除搜索</button>
               </EmptyState>
               <ul v-else class="gm-list">
-                <li v-for="s in filteredSects" :key="String(s.id || s.名称)">
+                <li v-for="s in filteredSects" :key="s.名称">
                   <button type="button" class="gm-row" :class="{ active: selected?.名称 === s.名称 }" @click="pick(s)">
                     <span class="gm-disc">{{ s.名称.charAt(0) }}</span>
                     <span class="gm-row-main">
@@ -242,7 +242,7 @@ const removeFaction = async (s: WorldFaction) => {
   const ok = await confirmDialog({
     title: '删除势力',
     message: `从世界中移除「${s.名称}」？`,
-    details: ['会同时从：世界.信息.势力信息', '以及：社交.宗门.宗门档案 中删除'],
+    details: ['会从世界地图、境界地图和宗门档案中移除该势力。'],
     confirmText: '删除',
     danger: true,
   });

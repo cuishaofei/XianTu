@@ -3,15 +3,15 @@
  *
  * 开局流程：世界生成 → 角色初始化（本文件）
  * - CHARACTER_INIT_TASK_PROMPT：开局任务说明，注册为提示词管理中的「角色初始化」（characterInit），用户可自定义
- * - TAVERN_BODY_RULES：酒馆端专属的玩家法身要求，按运行环境整块追加（不参与自定义，避免按行过滤残留半截规则）
+ * - OPENING_BODY_RULES：开局的玩家法身要求
  */
 
 import type { World, TalentTier, Origin, SpiritRoot, Talent } from '@/types';
-import type { WorldInfo, WorldMapConfig, SystemConfig } from '@/types/game';
-import { stripNsfwContent } from '../definitions/dataDefinitions';
+import type { WorldInfo, WorldMapConfig } from '@/types/game';
+import { filterProfilePrompt } from '../definitions/dataDefinitions';
 import { assembleSystemPrompt } from '../promptAssembler';
 import { getPrompt } from '@/services/defaultPrompts';
-import { isTavernEnv } from '@/utils/tavern';
+import type { CharacterProfileSettings } from '@/utils/nsfw';
 
 // =====================================================================
 // 开局任务说明（每条规则只写一处）
@@ -73,16 +73,14 @@ export const CHARACTER_INIT_TASK_PROMPT = `
 - **境界**：绝大多数开局为凡人（进度0）；只有修仙世家且年龄较大、或有特殊奇遇背景，才可为练气初期
 `.trim();
 
-/** 酒馆端专属：玩家法身数据（网页版整块不发送） */
-const TAVERN_BODY_RULES = `
-## 玩家法身（酒馆端必须执行）
-set 角色.身体 {身高,体重,体脂率,三围:{胸围,腰围,臀围},肤色,发色,瞳色,纹身与印记:[],穿刺:[],敏感点:[],开发度:{},其它:{},仪容:{品题,评分,概述,眉眼,发型,面部,感官,气质:{清纯,妖媚,性感,端庄,冷艳,灵动},衣着:[],穿搭,身材体态}}
+const OPENING_BODY_RULES = `
+## 玩家法身
+set 角色.身体 {身高,体重,体脂率,三围:{胸围,腰围,臀围},肤色,发色,瞳色,纹身与印记:[],穿刺:[],其它:{},仪容:{品题,评分,概述,眉眼,发型,面部,感官,气质:{清纯,妖媚,性感,端庄,冷艳,灵动},衣着:[],穿搭,身材体态}}
 - 按角色性别/年龄/种族生成具体数值：身高 男165-185cm、女155-170cm、儿童按年龄；体重与身高匹配；体脂率 男10-25%、女18-30%
-- 纹身与印记/穿刺/敏感点为 []，开发度/其它为 {}
+- 纹身与印记/穿刺为 []，其它为 {}
 - 仪容写可见的容貌、体态、衣着和六维气质。品题四字且贴合此人，评分 0-100，六维必须拉开差距。不写性行为
 - 女性或有胸部特征时，可在角色.身体.罩杯写单字母
 - 新NPC建档时同时 set 社交.关系.{NPC名}.仪容（结构同上，三围写在仪容里）
-- nsfwMode=true 时额外生成：胸部描述/私处描述/生殖器描述。这些敏感字段不要塞进仪容
 - 严禁占位文本（"待AI生成"/"暂无"/"空"），严禁照抄示例数值
 `.trim();
 
@@ -122,7 +120,6 @@ export function buildCharacterSelectionsSummary(
     availableContinents?: ContextItem[];
     availableLocations?: ContextItem[];
     mapConfig?: WorldMapConfig;
-    systemSettings?: SystemConfig;
   }
 ): string {
   const { name, gender, race, age, world, talentTier, origin, spiritRoot, talents, attributes, difficultyPrompt } = userSelections;
@@ -144,9 +141,6 @@ export function buildCharacterSelectionsSummary(
     ?.slice(0, 8)
     .map(l => `- ${l.name || l.名称} (${l.type || l.类型})`)
     .join('\n') || '(未生成)';
-
-  const settings = worldContext?.systemSettings;
-  const nsfwScope = settings?.nsfwGenderFilter === 'all' ? '所有NPC' : settings?.nsfwGenderFilter === 'female' ? '仅女性NPC' : '仅男性NPC';
 
   return `
 # 玩家角色数据
@@ -186,33 +180,25 @@ ${locations}
 
 ## 难度设置
 ${difficultyPrompt || '【难度模式：普通】\n- 世界遵循正常修仙规则，机缘与危险并存'}
-
----
-
-## 系统设置
-- **运行环境**: ${settings?.isTavernEnv ? '酒馆端（必须生成玩家法身 角色.身体，以及玩家与新NPC的仪容，见任务说明）' : '单机端（不需要生成法身数据）'}
-${settings?.nsfwMode ? `- **NSFW模式**: 已开启，私密信息生成范围：${nsfwScope}
-  - 创建NPC时，若NPC性别符合上述范围，必须生成完整的"私密信息(PrivacyProfile)"字段：性经验等级/亲密节奏/亲密需求/安全偏好/避孕措施/生育状态/亲密偏好/禁忌清单/身体部位反应-偏好-禁忌
-  - 玩家法身除基础体格外，还需生成敏感字段（胸部描述/私处描述/生殖器描述/敏感点/开发度）` : '- **NSFW模式**: 已关闭（不生成私密信息/敏感字段）'}
 `.trim();
 }
 
-/**
- * 构建角色初始化系统提示词：核心规则 + 开局任务（可在提示词管理中自定义）+ 酒馆端法身要求
- */
-export async function buildCharacterInitializationPrompt(): Promise<string> {
-  const tavernEnv = isTavernEnv();
+export function buildOpeningBodyRules(settings: CharacterProfileSettings): string {
+  if (!settings.appearance) return '';
+  return settings.playerSensitive
+    ? `${OPENING_BODY_RULES}\n- 同时按法身数据结构填写允许生成的敏感字段，仪容只描述公开信息。`
+    : OPENING_BODY_RULES;
+}
+
+/** 组装核心规则、自定义开局任务与角色法身要求。 */
+export async function buildCharacterInitializationPrompt(settings: CharacterProfileSettings): Promise<string> {
   const [basePrompt, taskPrompt] = await Promise.all([
-    assembleSystemPrompt([]),
+    assembleSystemPrompt([], undefined, settings),
     getPrompt('characterInit'),
   ]);
-
-  const sections = [
+  return [
     basePrompt,
-    taskPrompt.trim() || CHARACTER_INIT_TASK_PROMPT,
-    tavernEnv ? TAVERN_BODY_RULES : '',
-  ].filter(Boolean);
-
-  const prompt = sections.join('\n\n---\n\n');
-  return tavernEnv ? prompt : stripNsfwContent(prompt);
+    filterProfilePrompt(taskPrompt.trim() || CHARACTER_INIT_TASK_PROMPT, settings.appearance, settings.nsfwMode),
+    buildOpeningBodyRules(settings),
+  ].filter(Boolean).join('\n\n---\n\n');
 }

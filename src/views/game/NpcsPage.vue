@@ -134,7 +134,7 @@
               </section>
             </template>
 
-            <!-- 风华：仅酒馆 -->
+            <!-- 风华 -->
             <template v-else-if="tab === 'splendor'">
               <SplendorProfile :view="npcSplendor" />
             </template>
@@ -235,8 +235,8 @@
             <CharacterVisualPanel v-else-if="tab === 'visuals'" :npc-key="selected.relationshipKey" :name="selected.名字" />
 
             <!-- 私密 -->
-            <template v-else-if="tab === 'private'">
-              <dl class="gm-kv nd-kv">
+            <template v-else-if="tab === 'private' && showPrivate">
+              <dl v-if="privateRows.length" class="gm-kv nd-kv">
                 <template v-for="row in privateRows" :key="row.label">
                   <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>
                 </template>
@@ -244,12 +244,17 @@
               <section v-if="privateParts.length" class="gm-section">
                 <h4 class="gm-label">身体部位</h4>
                 <ul class="parts">
-                  <li v-for="p in privateParts" :key="p.部位名称">
+                  <li v-for="part in privateParts" :key="part.key">
                     <div class="part-head">
-                      <b>{{ p.部位名称 }}</b>
-                      <span>敏感 {{ p.敏感度 ?? 0 }} · 开发 {{ p.开发度 ?? 0 }}</span>
+                      <b>{{ part.name }}</b>
+                      <span v-if="part.scores">{{ part.scores }}</span>
                     </div>
-                    <p v-if="p.特征描述" class="gm-prose">{{ p.特征描述 }}</p>
+                    <p v-if="part.description" class="gm-prose">{{ part.description }}</p>
+                    <dl v-if="part.rows.length" class="gm-kv nd-kv part-facts">
+                      <template v-for="row in part.rows" :key="row.label">
+                        <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>
+                      </template>
+                    </dl>
                   </li>
                 </ul>
               </section>
@@ -276,12 +281,14 @@ import { useRoute } from 'vue-router';
 import {
   BookUp, ChevronLeft, ChevronRight, Download, EyeOff, FileDown, HandHelping, Handshake, Loader2, Pencil, Search, Sparkles, Star, Trash2,
 } from 'lucide-vue-next';
-import type { NpcProfile } from '@/types/game';
+import type { BodyPartDevelopment, NpcProfile } from '@/types/game';
 import { useGameStateStore } from '@/stores/gameStateStore';
 import { formatRealmWithStage } from '@/utils/realmUtils';
 import { qualityTone } from '@/utils/qualityTone';
 import { isTavernEnv } from '@/utils/tavern';
-import { getNsfwSettingsFromStorage } from '@/utils/nsfw';
+import { nsfwSettings } from '@/utils/nsfw';
+import { canAccessNpcPrivate } from '@/utils/characterProfilePrivacy';
+import { useCharacterStore } from '@/stores/characterStore';
 import { toast } from '@/utils/toast';
 import {
   SIX_SI_KEYS, ageFrom, descOf, favorInfo, formatSpiritRoot, nameOf, normalizeSixSi, qualityLabel, toNumber, vitalInfo,
@@ -381,21 +388,15 @@ watch(() => route.query.npc, applyQuery);
 
 // ─── 环境 ───
 const inTavern = ref(false);
-const nsfw = ref<{ nsfwMode: boolean; nsfwGenderFilter: string }>({ nsfwMode: false, nsfwGenderFilter: 'all' });
-const refreshEnv = () => {
-  inTavern.value = isTavernEnv();
-  nsfw.value = getNsfwSettingsFromStorage();
-};
+const characters = useCharacterStore();
+const showProfiles = computed(() => inTavern.value || characters.activeCharacterProfile?.模式 === '单机');
+const refreshEnv = () => { inTavern.value = isTavernEnv(); };
 onMounted(refreshEnv);
 onActivated(refreshEnv);
 
 const showPrivate = computed(() => {
-  const n = selected.value;
-  if (!n?.私密信息 || !inTavern.value || !nsfw.value.nsfwMode) return false;
-  const g = nsfw.value.nsfwGenderFilter;
-  if (g === 'male') return n.性别 === '男';
-  if (g === 'female') return n.性别 === '女';
-  return true;
+  const npc = selected.value;
+  return !!npc?.私密信息 && showProfiles.value && canAccessNpcPrivate(npc, gs.gameTime, nsfwSettings.value);
 });
 
 // ─── 详情标签 ───
@@ -424,17 +425,17 @@ const npcSplendor = computed(() => splendorFromNpc(selected.value));
 const detailTabs = computed(() => [
   { key: 'overview', label: '概况' },
   { key: 'visuals', label: '形象' },
-  { key: 'splendor', label: '风华', hidden: !inTavern.value },
+  { key: 'splendor', label: '风华', hidden: !showProfiles.value },
   { key: 'attrs', label: '属性' },
   { key: 'memory', label: '记忆', count: memories.value.length || null },
   { key: 'bag', label: '背包', count: npcItems.value.length || null },
   { key: 'private', label: '私密', hidden: !showPrivate.value },
 ]);
 
-watch(selectedName, () => {
-  memPage.value = 1;
+watch(selectedName, () => { memPage.value = 1; });
+watch([selectedName, showPrivate, showProfiles], () => {
   if (tab.value === 'private' && !showPrivate.value) tab.value = 'overview';
-  if (tab.value === 'splendor' && !inTavern.value) tab.value = 'overview';
+  if (tab.value === 'splendor' && !showProfiles.value) tab.value = 'overview';
 });
 
 // ─── 展示辅助 ───
@@ -460,29 +461,57 @@ const npcVitals = (n: NpcProfile) => {
   ];
 };
 
+function formatPrivateValue(raw: unknown): string {
+  if (typeof raw === 'string') return raw.trim();
+  if (typeof raw === 'boolean') return raw ? '是' : '否';
+  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .join('、');
+  }
+  return '';
+}
+
+function formatPrivateRows(fields: [label: string, value: unknown][]) {
+  return fields.flatMap(([label, raw]) => {
+    const value = formatPrivateValue(raw);
+    return value ? [{ label, value }] : [];
+  });
+}
+
 const privateRows = computed(() => {
-  const p = selected.value?.私密信息 as Record<string, any> | undefined;
+  const p = selected.value?.私密信息;
   if (!p) return [];
-  const rows: { label: string; value: string }[] = [];
-  const add = (label: string, v: unknown) => {
-    if (v === undefined || v === null || v === '') return;
-    const value = Array.isArray(v) ? v.join('、') : typeof v === 'boolean' ? (v ? '是' : '否') : String(v);
-    if (value) rows.push({ label, value });
-  };
-  add('处子', p.是否为处女);
-  add('性格倾向', p.性格倾向);
-  add('性取向', p.性取向);
-  add('经验', p.性经验等级);
-  add('当前状态', p.当前性状态);
-  add('渴望程度', p.性渴望程度);
-  add('次数', p.性交总次数);
-  add('伴侣', p.性伴侣名单);
-  add('癖好', p.性癖好);
-  add('特殊体质', p.特殊体质);
-  add('亲密偏好', p.亲密偏好);
-  add('禁忌', p.禁忌清单);
-  add('生育', p.生育状态?.当前状态);
-  return rows;
+  const fertility = p.生育状态;
+  const pregnancy = fertility?.妊娠状态;
+  return formatPrivateRows([
+    ['处子', p.是否为处女],
+    ['性格倾向', p.性格倾向],
+    ['性取向', p.性取向],
+    ['经验', p.性经验等级],
+    ['当前状态', p.当前性状态],
+    ['体液分泌状态', p.体液分泌状态],
+    ['渴望程度', p.性渴望程度],
+    ['次数', p.性交总次数],
+    ['最近一次性行为时间', p.最近一次性行为时间],
+    ['伴侣', p.性伴侣名单],
+    ['癖好', p.性癖好],
+    ['特殊体质', p.特殊体质],
+    ['亲密节奏', p.亲密节奏],
+    ['亲密需求', p.亲密需求],
+    ['亲密偏好', p.亲密偏好],
+    ['安全偏好', p.安全偏好],
+    ['禁忌', p.禁忌清单],
+    ['避孕措施', p.避孕措施],
+    ['生育', typeof fertility === 'string' ? fertility : fertility?.当前状态],
+    ['是否可孕', fertility?.是否可孕],
+    ['是否怀孕', pregnancy?.是否怀孕],
+    ['妊娠月数', formatPrivateValue(fertility?.妊娠月数) || pregnancy?.怀孕月数],
+    ['预计分娩时间', formatPrivateValue(fertility?.预计分娩时间) || pregnancy?.预计分娩时间],
+  ]);
 });
 
 // 按性别过滤不合适的部位
@@ -490,9 +519,33 @@ const MALE_ONLY = ['阴茎', '肉棒', '睾丸', '阴囊'];
 const FEMALE_ONLY = ['小穴', '阴道', '子宫', '阴蒂', '乳房', '胸部'];
 const privateParts = computed(() => {
   const n = selected.value;
-  const parts = Array.isArray(n?.私密信息?.身体部位) ? n!.私密信息!.身体部位 : [];
+  const stored: unknown = n?.私密信息?.身体部位;
+  if (!stored || typeof stored !== 'object') return [];
+  const isArray = Array.isArray(stored);
   const block = n?.性别 === '男' ? FEMALE_ONLY : n?.性别 === '女' ? MALE_ONLY : [];
-  return parts.filter((p) => p && !block.some((b) => String(p.部位名称 || '').includes(b)));
+  return Object.entries(stored).flatMap(([key, raw]) => {
+    const details: unknown = typeof raw === 'string' && !isArray ? { 特征描述: raw } : raw;
+    if (!details || typeof details !== 'object' || Array.isArray(details)) return [];
+    const part = details as Partial<BodyPartDevelopment>;
+
+    const name = (typeof part.部位名称 === 'string' ? part.部位名称.trim() : '') || (isArray ? '' : key.trim());
+    if (!name || block.some((blocked) => name.includes(blocked))) return [];
+
+    const scores = formatPrivateRows([['敏感', part.敏感度], ['开发', part.开发度]])
+      .map(({ label, value }) => `${label} ${value}`).join(' · ');
+    return [{
+      key,
+      name,
+      scores,
+      description: typeof part.特征描述 === 'string' ? part.特征描述.trim() : '',
+      rows: formatPrivateRows([
+        ['特殊印记', part.特殊印记],
+        ['反应描述', part.反应描述],
+        ['偏好刺激', part.偏好刺激],
+        ['禁忌', part.禁忌],
+      ]),
+    }];
+  });
 });
 
 // ─── 记忆分页 ───
@@ -919,6 +972,8 @@ const removeNpc = async () => {
   gap: 1rem;
   font-size: 14px;
 }
+
+.part-facts { margin-top: 0.45rem; }
 
 .part-head span {
   font-size: 13px;

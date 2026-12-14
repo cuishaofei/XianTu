@@ -100,8 +100,9 @@ export class EnhancedWorldPromptBuilder {
 
 只输出一个 JSON 对象，恰好包含 continents、factions、locations 三个数组：
 - continents：${finalContinentCount} 个大洲
-- factions：${finalFactionCount} 个势力（不能为空）
-- locations：${finalLocationCount} 个地点（不能为空）
+- factions：${finalFactionCount} 个势力
+- locations：${finalLocationCount} 个地点
+数量为 0 的数组必须为 []，结构示例仅供填写已请求的字段。
 不要代码块、注释、解释文字；不要输出 world_name / world_background / generation_info / player_spawn 等其他字段。
 
 ## 世界设定

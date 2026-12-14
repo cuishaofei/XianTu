@@ -40,9 +40,17 @@ export function useSectContext() {
 
   /** 世界所有势力（按几流排序，数据先做一次境界字段校正） */
   const allSects = computed<WorldFaction[]>(() => {
-    const list = (gs.worldInfo as any)?.势力信息;
-    if (!Array.isArray(list)) return [];
-    const fixed = validateAndFixSectDataList(list) as WorldFaction[];
+    const worlds = gs.userSettings?.境界分层地图
+      ? [...Object.values(gs.realmMapCollection ?? {}), gs.worldInfo]
+      : [gs.worldInfo];
+    const factions = new Map<string, WorldFaction>();
+    for (const world of worlds) {
+      for (const faction of Array.isArray(world?.势力信息) ? world.势力信息 : []) {
+        const name = faction?.名称?.trim();
+        if (name && !factions.has(name)) factions.set(name, faction);
+      }
+    }
+    const fixed = validateAndFixSectDataList([...factions.values()]) as WorldFaction[];
     const order = ['超级', '一流', '二流', '三流', '末流'];
     const rank = (lv?: string) => {
       const i = order.findIndex((k) => (lv || '').includes(k));

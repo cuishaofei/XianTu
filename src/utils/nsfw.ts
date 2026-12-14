@@ -1,24 +1,93 @@
+import { shallowRef } from 'vue';
+import type { CharacterProfile } from '@/types/game';
+import { isTavernEnv } from '@/utils/tavern';
+
 export type NsfwGenderFilter = 'all' | 'male' | 'female';
+export interface NsfwSettings {
+  nsfwMode: boolean;
+  nsfwGenderFilter: NsfwGenderFilter;
+}
 
-export function getNsfwSettingsFromStorage(): { nsfwMode: boolean; nsfwGenderFilter: NsfwGenderFilter } {
+export interface CharacterProfileSettings extends NsfwSettings {
+  appearance: boolean;
+  local: boolean;
+  playerSensitive: boolean;
+}
+
+const SETTINGS_KEY = 'dad_game_settings';
+const DEFAULT_SETTINGS: NsfwSettings = { nsfwMode: true, nsfwGenderFilter: 'female' };
+export const ADULT_AGE = 18;
+
+function readGameSettings(): Record<string, unknown> {
   try {
-    const savedSettings = localStorage.getItem('dad_game_settings');
-    if (savedSettings) {
-      const parsed = JSON.parse(savedSettings) as Partial<{
-        enableNsfwMode: boolean;
-        nsfwGenderFilter: NsfwGenderFilter;
-      }>;
-
-      return {
-        nsfwMode: parsed.enableNsfwMode !== undefined ? parsed.enableNsfwMode : true,
-        nsfwGenderFilter: parsed.nsfwGenderFilter || 'female',
-      };
-    }
-  } catch {
-    // ignore
+    const parsed = JSON.parse(globalThis.localStorage?.getItem(SETTINGS_KEY) || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch (error) {
+    console.warn('[成人内容设置] 读取设置失败', error);
   }
+  return {};
+}
 
-  return { nsfwMode: true, nsfwGenderFilter: 'female' };
+export function getNsfwSettingsFromStorage(): NsfwSettings {
+  const { enableNsfwMode, nsfwGenderFilter } = readGameSettings();
+  return {
+    nsfwMode: typeof enableNsfwMode === 'boolean' ? enableNsfwMode : DEFAULT_SETTINGS.nsfwMode,
+    nsfwGenderFilter: nsfwGenderFilter === 'all' || nsfwGenderFilter === 'male' || nsfwGenderFilter === 'female'
+      ? nsfwGenderFilter
+      : DEFAULT_SETTINGS.nsfwGenderFilter,
+  };
+}
+
+export const nsfwSettings = shallowRef(getNsfwSettingsFromStorage());
+
+export function refreshNsfwSettings(): void {
+  nsfwSettings.value = getNsfwSettingsFromStorage();
+}
+
+globalThis.window?.addEventListener('storage', (event) => {
+  if (event.key === SETTINGS_KEY || event.key === null) refreshNsfwSettings();
+});
+
+export function saveNsfwSettings(settings: NsfwSettings): boolean {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      ...readGameSettings(),
+      enableNsfwMode: settings.nsfwMode,
+      nsfwGenderFilter: settings.nsfwGenderFilter,
+    }));
+    nsfwSettings.value = settings;
+    return true;
+  } catch (error) {
+    console.error('[成人内容设置] 保存设置失败', error);
+    return false;
+  }
+}
+
+export function supportsCharacterProfiles(mode?: CharacterProfile['模式']): boolean {
+  return mode === '单机' || isTavernEnv();
+}
+
+export function getCharacterProfileSettings(
+  mode?: CharacterProfile['模式'],
+  playerAge = 0,
+  savedSettings?: Partial<NsfwSettings>,
+): CharacterProfileSettings {
+  const tavern = isTavernEnv();
+  const local = mode === '单机' && !tavern;
+  const appearance = tavern || local;
+  const stored = getNsfwSettingsFromStorage();
+  const nsfwMode = appearance && (tavern ? savedSettings?.nsfwMode ?? stored.nsfwMode : stored.nsfwMode);
+  return {
+    appearance,
+    local,
+    nsfwMode,
+    nsfwGenderFilter: (tavern ? savedSettings?.nsfwGenderFilter : undefined) ?? stored.nsfwGenderFilter,
+    playerSensitive: nsfwMode && (tavern || playerAge >= ADULT_AGE),
+  };
+}
+
+export function matchesNsfwGender(gender: unknown, filter: NsfwGenderFilter): boolean {
+  return filter === 'all' || (filter === 'male' && gender === '男') || (filter === 'female' && gender === '女');
 }
 
 export function ensureSystemConfigHasNsfw(systemConfig: unknown): unknown {

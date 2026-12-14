@@ -214,7 +214,7 @@ class PromptStorage {
     return Object.keys(allPrompts).filter(key => allPrompts[key].enabled);
   }
 
-  async get(key: string): Promise<string> {
+  async get(key: string, defaultContent?: string): Promise<string> {
     await this.init();
     const defaults = getSystemPrompts();
     const saved = await this.db!.get('prompts', key);
@@ -229,7 +229,7 @@ class PromptStorage {
       return saved.content;
     }
 
-    return getPromptWithRemoteOverride(key, defaults[key]?.content || '');
+    return getPromptWithRemoteOverride(key, defaultContent ?? defaults[key]?.content ?? '');
   }
 
   async reset(key: string) {
