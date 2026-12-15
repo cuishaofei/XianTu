@@ -231,7 +231,7 @@
             <CharacterVisualPanel v-else-if="tab === 'visuals'" :npc-key="selected.relationshipKey" :name="selected.名字" />
 
             <!-- 私密 -->
-            <template v-else-if="tab === 'private' && showPrivate">
+            <template v-else-if="tab === 'private'">
               <dl v-if="privateRows.length" class="gm-kv nd-kv">
                 <template v-for="row in privateRows" :key="row.label">
                   <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>
@@ -282,8 +282,6 @@ import { useGameStateStore } from '@/stores/gameStateStore';
 import { formatRealmWithStage } from '@/utils/realmUtils';
 import { qualityTone } from '@/utils/qualityTone';
 import { isTavernEnv } from '@/utils/tavern';
-import { nsfwSettings } from '@/utils/nsfw';
-import { canAccessNpcPrivate } from '@/utils/characterProfilePrivacy';
 import { useCharacterStore } from '@/stores/characterStore';
 import { toast } from '@/utils/toast';
 import {
@@ -389,11 +387,6 @@ const refreshEnv = () => { inTavern.value = isTavernEnv(); };
 onMounted(refreshEnv);
 onActivated(refreshEnv);
 
-const showPrivate = computed(() => {
-  const npc = selected.value;
-  return !!npc?.私密信息 && showProfiles.value && canAccessNpcPrivate(npc, gs.gameTime, nsfwSettings.value);
-});
-
 // ─── 详情标签 ───
 const tab = ref('overview');
 const memories = computed(() => (Array.isArray(selected.value?.记忆) ? selected.value!.记忆 : []));
@@ -424,12 +417,11 @@ const detailTabs = computed(() => [
   { key: 'attrs', label: '属性' },
   { key: 'memory', label: '记忆', count: memories.value.length || null },
   { key: 'bag', label: '背包', count: npcItems.value.length || null },
-  { key: 'private', label: '私密', hidden: !showPrivate.value },
+  { key: 'private', label: '私密' },
 ]);
 
 watch(selectedName, () => { memPage.value = 1; });
-watch([selectedName, showPrivate, showProfiles], () => {
-  if (tab.value === 'private' && !showPrivate.value) tab.value = 'overview';
+watch(showProfiles, () => {
   if (tab.value === 'splendor' && !showProfiles.value) tab.value = 'overview';
 });
 
