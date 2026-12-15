@@ -13,6 +13,7 @@
 import axios from 'axios';
 import type { APIUsageType, APIConfig as StoreAPIConfig } from '@/stores/apiManagementStore';
 import { chatRequestPath, geminiStreamPath, joinApiUrl, modelsRequestPath } from '@/utils/apiEndpoint';
+import { throughModelProxy } from '@/utils/modelProxy';
 import { JSON_CAPABLE } from '@/data/apiProviders';
 import { BUILTIN_API_KEY, builtinProxyBaseUrl } from '@/services/builtinApi';
 import { recordBuiltinUsage } from '@/services/builtinUsageLog';
@@ -350,7 +351,7 @@ class AIService {
           // 注意：官方Gemini使用查询参数，但某些中转服务可能使用Bearer token
           try {
             // 首先尝试使用查询参数方式（官方Gemini格式）
-            const response = await axios.get(`${joinApiUrl(baseUrl, modelsRequestPath('gemini'))}?key=${apiKey}`, {
+            const response = await axios.get(throughModelProxy(`${joinApiUrl(baseUrl, modelsRequestPath('gemini'))}?key=${apiKey}`), {
               signal: this.getAbortSignal(),
               timeout: 10000
             });
@@ -365,7 +366,7 @@ class AIService {
             if (axios.isAxiosError(error) && error.response?.status === 401) {
               console.warn('[AI服务] Gemini查询参数认证失败，尝试Bearer token方式');
               try {
-                const response = await axios.get(joinApiUrl(baseUrl, modelsRequestPath('gemini')), {
+                const response = await axios.get(throughModelProxy(joinApiUrl(baseUrl, modelsRequestPath('gemini'))), {
                   headers: { 'Authorization': `Bearer ${apiKey}` },
                   signal: this.getAbortSignal(),
                   timeout: 10000
@@ -406,7 +407,7 @@ class AIService {
         case 'siliconflow-embedding': {
           // 硅基流动 Embedding 模型：使用 sub_type=embedding 过滤
           try {
-            const response = await axios.get(joinApiUrl(baseUrl, modelsRequestPath('siliconflow-embedding')), {
+            const response = await axios.get(throughModelProxy(joinApiUrl(baseUrl, modelsRequestPath('siliconflow-embedding'))), {
               headers: { 'Authorization': `Bearer ${apiKey}` },
               signal: this.getAbortSignal(),
               timeout: 10000
@@ -1095,11 +1096,11 @@ class AIService {
   }
 
   private getChatEndpoint(url: string, provider: APIProvider): string {
-    return joinApiUrl(url, chatRequestPath(provider));
+    return throughModelProxy(joinApiUrl(url, chatRequestPath(provider)));
   }
 
   private getModelsEndpoint(url: string, provider: APIProvider): string {
-    return joinApiUrl(url, modelsRequestPath(provider) || '/v1/models');
+    return throughModelProxy(joinApiUrl(url, modelsRequestPath(provider) || '/v1/models'));
   }
 
   // OpenAI兼容格式（OpenAI、DeepSeek、自定义）
@@ -1438,7 +1439,7 @@ class AIService {
           console.warn('[AI服务-Claude] 当前API可能不支持流式传输，已自动降级为非流式请求。');
 
           const response = await axios.post(
-            joinApiUrl(baseUrl, chatRequestPath('claude')),
+            throughModelProxy(joinApiUrl(baseUrl, chatRequestPath('claude'))),
             buildRequestBody(),
             {
               headers: {
@@ -1461,7 +1462,7 @@ class AIService {
         }
       } else {
         const response = await axios.post(
-          joinApiUrl(baseUrl, chatRequestPath('claude')),
+          throughModelProxy(joinApiUrl(baseUrl, chatRequestPath('claude'))),
           buildRequestBody(),
           {
             headers: {
@@ -1585,7 +1586,7 @@ class AIService {
       }
       if (api.builtin && api.builtinServerId) headers['X-Builtin-Id'] = api.builtinServerId;
 
-      return axios.post(requestUrl, requestBody, {
+      return axios.post(throughModelProxy(requestUrl), requestBody, {
         headers,
         timeout: 120000,
         signal: this.getAbortSignal()
@@ -1761,7 +1762,7 @@ class AIService {
       }
     }
 
-    const response = await fetch(joinApiUrl(url, chatRequestPath('claude')), {
+    const response = await fetch(throughModelProxy(joinApiUrl(url, chatRequestPath('claude'))), {
       method: 'POST',
       headers: {
         'x-api-key': apiKey,
@@ -1848,7 +1849,7 @@ class AIService {
     const streamUrl = bearerAuth
       ? `${joinApiUrl(url, geminiStreamPath(model))}?alt=sse`
       : `${joinApiUrl(url, geminiStreamPath(model))}?key=${apiKey}&alt=sse`;
-    const response = await fetch(streamUrl, {
+    const response = await fetch(throughModelProxy(streamUrl), {
       method: 'POST',
       headers: bearerAuth
         ? this.withBuiltinId({ 'Authorization': `Bearer ${apiKey}`, 'Accept': 'text/event-stream', 'Content-Type': 'application/json' }, builtinServerId)

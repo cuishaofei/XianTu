@@ -5,6 +5,7 @@ import { VueLoaderPlugin } from 'vue-loader'
 import HtmlWebpackPlugin from 'html-webpack-plugin'
 import HtmlInlineScriptPlugin from 'html-inline-script-webpack-plugin'
 import TavernLiveReloadPlugin from './webpack/TavernLiveReloadPlugin.js'
+import { createModelProxyMiddleware } from './webpack/ModelProxyMiddleware.js'
 import { fileURLToPath } from 'url'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -16,6 +17,7 @@ export default (env, argv) => {
   const isProduction = argv.mode === 'production'
   const isWatch = argv.watch === true // 检测是否是 watch 模式
   const isSingleFile = env?.single === true // 检测是否是单文件模式
+  const isServe = env?.WEBPACK_SERVE === true || env?.WEBPACK_SERVE === 'true' // 仅 npm run serve 开发服务器启用模型代理
 
   return {
     mode: isProduction ? 'production' : 'development',
@@ -118,7 +120,8 @@ export default (env, argv) => {
         __VUE_PROD_DEVTOOLS__: JSON.stringify(false),
         __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: JSON.stringify(false),
         'APP_VERSION': JSON.stringify(packageJson.version),
-        'BACKEND_BASE_URL': JSON.stringify(process.env.BACKEND_PROXY || 'https://back.ddct.top') //后端路径
+        'BACKEND_BASE_URL': JSON.stringify(process.env.BACKEND_PROXY || 'https://back.ddct.top'), //后端路径
+        '__MODEL_PROXY_ENABLED__': JSON.stringify(isServe) // 开发服务器模型代理开关
       }),
       new HtmlWebpackPlugin({
         template: './index.html',
@@ -190,6 +193,14 @@ export default (env, argv) => {
           }
         }
       ],
+      // 通用模型反向代理：前端通过 /__model_proxy__ 同源访问第三方模型接口，避免 CORS
+      setupMiddlewares: (middlewares) => {
+        middlewares.unshift({
+          name: 'model-proxy',
+          middleware: createModelProxyMiddleware(),
+        });
+        return middlewares;
+      },
       // 允许通过任意host访问
       allowedHosts: 'all',
     },

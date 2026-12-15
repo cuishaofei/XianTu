@@ -4,6 +4,7 @@
  */
 import axios from 'axios';
 import type { APIConfig } from '@/stores/apiManagementStore';
+import { throughModelProxy } from '@/utils/modelProxy';
 import {
   buildGptImageBody,
   buildNaiBody,
@@ -57,13 +58,13 @@ function pngDataUrl(base64: string): string {
 
 async function urlToDataUrl(url: string): Promise<string> {
   if (url.startsWith('data:image/')) return url;
-  const response = await axios.get(url, { responseType: 'blob', timeout: 60_000 });
+  const response = await axios.get(throughModelProxy(url), { responseType: 'blob', timeout: 60_000 });
   return blobToDataUrl(response.data as Blob);
 }
 
 export async function listImageModels(api: Pick<APIConfig, 'provider' | 'url' | 'apiKey'>): Promise<string[]> {
   const url = api.provider === 'nai' ? naiModelsUrl(api.url) : gptModelsUrl(api.url);
-  const response = await axios.get(url, {
+  const response = await axios.get(throughModelProxy(url), {
     headers: { ...bearer(api.apiKey), Accept: 'application/json' },
     timeout: 20_000,
   });
@@ -86,7 +87,7 @@ export async function testImageConnection(api: Pick<APIConfig, 'provider' | 'url
 }
 
 async function postOnce(url: string, body: unknown, headers: Record<string, string>, timeout: number) {
-  return axios.post(url, body, {
+  return axios.post(throughModelProxy(url), body, {
     headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json' },
     timeout,
     validateStatus: () => true,
@@ -103,7 +104,7 @@ function decodePayload(data: ArrayBuffer): unknown {
 }
 
 async function postNai(url: string, body: unknown, headers: Record<string, string>, timeout: number) {
-  return axios.post(url, body, {
+  return axios.post(throughModelProxy(url), body, {
     headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/zip, application/json' },
     timeout,
     responseType: 'arraybuffer',
@@ -155,7 +156,7 @@ async function generateGptImage(api: APIConfig, prompt: string, size: string, re
       const bytes = Uint8Array.from(atob(image[2]), (character) => character.charCodeAt(0));
       form.append('image[]', new Blob([bytes], { type: `image/${format}` }), `reference-${index + 1}.${format === 'jpeg' ? 'jpg' : format}`);
     }
-    response = await axios.post(gptImageEditsUrl(api.url), form, {
+    response = await axios.post(throughModelProxy(gptImageEditsUrl(api.url)), form, {
       headers: { ...bearer(api.apiKey), Accept: 'application/json' },
       timeout: GPT_TIMEOUT,
       validateStatus: () => true,

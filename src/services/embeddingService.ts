@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { APIProvider } from '@/services/aiService';
+import { throughModelProxy } from '@/utils/modelProxy';
 
 export interface EmbeddingRequestConfig {
   provider: APIProvider;
@@ -80,7 +81,7 @@ async function requestSiliconFlowEmbeddings(
 ): Promise<number[][]> {
   const expected = Array.isArray(input) ? input.length : 1;
   const resp = await axios.post(
-    endpoint,
+    throughModelProxy(endpoint),
     { model, input, encoding_format: 'float' },
     {
       headers: {
@@ -180,7 +181,7 @@ export async function createEmbeddings(
   if (isDashScopeHost(baseUrl)) {
     const endpoint = buildDashScopeEmbeddingsEndpoint(baseUrl);
     const resp = await axios.post(
-      endpoint,
+      throughModelProxy(endpoint),
       {
         model,
         input: { texts: inputs },
@@ -224,7 +225,7 @@ export async function createEmbeddings(
 
   if (provider === 'openai' || provider === 'deepseek' || provider === 'custom') {
     const resp = await axios.post(
-      `${baseUrl}/v1/embeddings`,
+      throughModelProxy(`${baseUrl}/v1/embeddings`),
       {
         model,
         input: inputs,

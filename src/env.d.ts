@@ -14,6 +14,7 @@ declare module '*.png' {
 
 declare const APP_VERSION: string;
 declare const BACKEND_BASE_URL: string;
+declare const __MODEL_PROXY_ENABLED__: boolean;
 
 // Augment Window with TavernHelper from tavernCore
 type TavernHelper = import('./utils/tavernCore').TavernHelper;
